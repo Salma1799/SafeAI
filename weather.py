@@ -67,3 +67,33 @@ def alerts(w):
     if w["pluie_proba"] >= 60:
         out.append(("attention", "Pluie", "Sols glissants et fouilles à surveiller : drainage et balisage."))
     return out
+
+
+def forecast(city, timeout=5):
+    """Prévision sur 7 jours + températures heure par heure d'aujourd'hui, ou None hors connexion."""
+    lat, lon = CITIES.get(city, CITIES["casablanca"])
+    q = urlencode({
+        "latitude": lat, "longitude": lon, "timezone": "Africa/Casablanca", "forecast_days": 7,
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,"
+                 "wind_gusts_10m_max,precipitation_probability_max",
+        "hourly": "temperature_2m,wind_gusts_10m",
+    })
+    try:
+        with urlopen(f"https://api.open-meteo.com/v1/forecast?{q}", timeout=timeout) as r:
+            return parse_forecast(json.loads(r.read()))
+    except Exception:
+        return None
+
+
+def parse_forecast(payload):
+    d, h = payload["daily"], payload["hourly"]
+    days = []
+    for i, day in enumerate(d["time"]):
+        label, icon = describe(d["weather_code"][i])
+        days.append({"date": day, "tmax": d["temperature_2m_max"][i], "tmin": d["temperature_2m_min"][i],
+                     "vent": d["wind_speed_10m_max"][i], "rafales": d["wind_gusts_10m_max"][i],
+                     "pluie": d["precipitation_probability_max"][i] or 0, "label": label, "icon": icon})
+    hours = [{"heure": t[11:16], "temp": tt, "rafales": g}
+             for t, tt, g in zip(h["time"][:24], h["temperature_2m"][:24], h["wind_gusts_10m"][:24])]
+    today = parse({"daily": {k: [v[0]] for k, v in d.items() if k != "time"}})
+    return {"today": today, "days": days, "hours": hours, "source": "Open-Meteo"}

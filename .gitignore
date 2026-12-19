@@ -4,3 +4,6 @@ venv/
 .venv/
 .DS_Store
 risk_model.joblib
+web/node_modules/
+web/dist/
+*.tsbuildinfo

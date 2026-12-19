@@ -1,0 +1,206 @@
+{
+ "today": {
+  "temp_max": 19.0,
+  "temp_min": 11.0,
+  "vent_max": 25.0,
+  "rafales": 42.0,
+  "pluie_proba": 10.0,
+  "label": "Nuageux",
+  "icon": "⛅"
+ },
+ "days": [
+  {
+   "date": "2026-12-19",
+   "tmax": 19,
+   "tmin": 11,
+   "vent": 25.2,
+   "rafales": 42,
+   "pluie": 10,
+   "label": "Nuageux",
+   "icon": "⛅"
+  },
+  {
+   "date": "2026-12-20",
+   "tmax": 20,
+   "tmin": 12,
+   "vent": 33.0,
+   "rafales": 55,
+   "pluie": 60,
+   "label": "Pluie",
+   "icon": "🌧️"
+  },
+  {
+   "date": "2026-12-21",
+   "tmax": 18,
+   "tmin": 11,
+   "vent": 22.8,
+   "rafales": 38,
+   "pluie": 30,
+   "label": "Couvert",
+   "icon": "☁️"
+  },
+  {
+   "date": "2026-12-22",
+   "tmax": 17,
+   "tmin": 10,
+   "vent": 18.0,
+   "rafales": 30,
+   "pluie": 5,
+   "label": "Peu nuageux",
+   "icon": "🌤️"
+  },
+  {
+   "date": "2026-12-23",
+   "tmax": 19,
+   "tmin": 11,
+   "vent": 16.8,
+   "rafales": 28,
+   "pluie": 5,
+   "label": "Ciel dégagé",
+   "icon": "☀️"
+  },
+  {
+   "date": "2026-12-24",
+   "tmax": 21,
+   "tmin": 12,
+   "vent": 21.0,
+   "rafales": 35,
+   "pluie": 10,
+   "label": "Peu nuageux",
+   "icon": "🌤️"
+  },
+  {
+   "date": "2026-12-25",
+   "tmax": 20,
+   "tmin": 12,
+   "vent": 19.8,
+   "rafales": 33,
+   "pluie": 20,
+   "label": "Nuageux",
+   "icon": "⛅"
+  }
+ ],
+ "hours": [
+  {
+   "heure": "00:00",
+   "temp": 11,
+   "rafales": 20
+  },
+  {
+   "heure": "01:00",
+   "temp": 11,
+   "rafales": 20
+  },
+  {
+   "heure": "02:00",
+   "temp": 11,
+   "rafales": 20
+  },
+  {
+   "heure": "03:00",
+   "temp": 11,
+   "rafales": 20
+  },
+  {
+   "heure": "04:00",
+   "temp": 11,
+   "rafales": 20
+  },
+  {
+   "heure": "05:00",
+   "temp": 11,
+   "rafales": 20
+  },
+  {
+   "heure": "06:00",
+   "temp": 11,
+   "rafales": 20
+  },
+  {
+   "heure": "07:00",
+   "temp": 11,
+   "rafales": 20
+  },
+  {
+   "heure": "08:00",
+   "temp": 12.1,
+   "rafales": 20
+  },
+  {
+   "heure": "09:00",
+   "temp": 13.3,
+   "rafales": 20
+  },
+  {
+   "heure": "10:00",
+   "temp": 14.4,
+   "rafales": 23.7
+  },
+  {
+   "heure": "11:00",
+   "temp": 15.6,
+   "rafales": 27.3
+  },
+  {
+   "heure": "12:00",
+   "temp": 16.7,
+   "rafales": 31.0
+  },
+  {
+   "heure": "13:00",
+   "temp": 17.9,
+   "rafales": 34.7
+  },
+  {
+   "heure": "14:00",
+   "temp": 19.0,
+   "rafales": 38.3
+  },
+  {
+   "heure": "15:00",
+   "temp": 17.9,
+   "rafales": 42.0
+  },
+  {
+   "heure": "16:00",
+   "temp": 16.7,
+   "rafales": 38.3
+  },
+  {
+   "heure": "17:00",
+   "temp": 15.6,
+   "rafales": 34.7
+  },
+  {
+   "heure": "18:00",
+   "temp": 14.4,
+   "rafales": 31.0
+  },
+  {
+   "heure": "19:00",
+   "temp": 13.3,
+   "rafales": 27.3
+  },
+  {
+   "heure": "20:00",
+   "temp": 12.1,
+   "rafales": 23.7
+  },
+  {
+   "heure": "21:00",
+   "temp": 11,
+   "rafales": 20
+  },
+  {
+   "heure": "22:00",
+   "temp": 11,
+   "rafales": 20
+  },
+  {
+   "heure": "23:00",
+   "temp": 11,
+   "rafales": 20
+  }
+ ],
+ "source": "Exemple hors ligne (SAFEAI_WEATHER_FIXTURE)"
+}

@@ -1,13 +1,16 @@
 {
   "name": "SafeAI",
   "image": "mcr.microsoft.com/devcontainers/python:3.12",
-  "postCreateCommand": "pip install --user -r requirements.txt && echo Installation terminée",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "20" }
+  },
+  "postCreateCommand": "pip install --user -r requirements.txt && cd web && npm ci --no-audit --no-fund && echo 'Installation terminée'",
   "postAttachCommand": "bash scripts/start.sh",
-  "forwardPorts": [8501],
+  "forwardPorts": [8000],
   "portsAttributes": {
-    "8501": { "label": "SafeAI", "onAutoForward": "openBrowser" }
+    "8000": { "label": "SafeAI", "onAutoForward": "openBrowser" }
   },
   "customizations": {
-    "vscode": { "extensions": ["ms-python.python"] }
+    "vscode": { "extensions": ["ms-python.python", "bradlc.vscode-tailwindcss"] }
   }
 }

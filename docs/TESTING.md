@@ -11,7 +11,13 @@ Les tests tournent aussi automatiquement sur GitHub à chaque push (`.github/wor
 |---|---|
 | `test_prevention.py` | Le plan est trié « urgent et peu coûteux d'abord » ; les mesures dépendent du chantier (pas de grue → pas de mesure de levage ; fouille profonde → blindage) ; le briefing reprend les mesures du jour |
 | `test_ppe_pdf.py` | Lecture des détections YOLO (casque / tête nue, seuil de confiance) ; taux de conformité ; un casque manquant rend la mesure EPI urgente ; le PDF est bien généré |
+| `test_api.py` | Connexion, chantier et comptage des points, plan trié et cases à cocher, alertes urgentes en premier et lecture, PDF, ajout d'appareil, chantier inconnu |
+| `test_api.py` | Connexion, chantier et comptage des points, plan trié et cases à cocher, alertes urgentes en premier et lecture, PDF, ajout d'appareil, chantier inconnu |
 | `test_vision.py` | Lecture d'image, extraction d'une image de vidéo, cloud désactivé par défaut |
+
+L'interface est compilée à chaque push (`npm run build`) par le même workflow.
+
+L'interface est compilée à chaque push (`npm run build`) par le même workflow.
 
 ## Tests manuels avant la démo
 
