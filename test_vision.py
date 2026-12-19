@@ -49,7 +49,7 @@ class VisionTests(unittest.TestCase):
 
     def test_no_cloud_without_server_opt_in(self):
         fake = SimpleNamespace(InferenceConfiguration=Mock(),InferenceHTTPClient=Mock())
-        with patch.dict(os.environ,{"WARCHA_ALLOW_CLOUD":"0"}),patch.dict(sys.modules,{"inference_sdk":fake}):
+        with patch.dict(os.environ,{"SAFEAI_ALLOW_CLOUD":"0"}),patch.dict(sys.modules,{"inference_sdk":fake}):
             with self.assertRaises(ValueError):
                 run_model(Image.new("RGB",(100,100)),cloud=True,secret="test")
             fake.InferenceHTTPClient.assert_not_called()

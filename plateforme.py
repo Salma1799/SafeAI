@@ -1,5 +1,5 @@
 """
-Warcha : plateforme d'analyse et de prévention des risques chantier.
+SafeAI : plateforme d'analyse et de prévention des risques chantier.
 Lancer :  streamlit run plateforme.py
 """
 import numpy as np
@@ -10,7 +10,7 @@ import risk_engine as R
 from train_model import generate_data
 from vision import vision_tab
 
-st.set_page_config(page_title="Warcha", page_icon="🦺", layout="wide")
+st.set_page_config(page_title="SafeAI", page_icon="🦺", layout="wide")
 
 
 # ------------------------------------------------------------------ Outils
@@ -44,7 +44,7 @@ def csv_bytes(df):
 
 
 # ----------------------------------------------------------------- Sidebar
-st.sidebar.title("🦺 Warcha")
+st.sidebar.title("🦺 SafeAI")
 st.sidebar.caption("Analyse et prévention des risques chantier")
 st.sidebar.markdown(
     "**Mode d'emploi**\n\n1. Importe ton dataset\n2. Lance l'analyse et lis les mesures\n"
@@ -55,7 +55,7 @@ st.sidebar.markdown("**Seuils des profils (score 0-100)**")
 T_HAUT = st.sidebar.slider("HAUT si score ≥", 50, 99, 90)
 T_MOYEN = st.sidebar.slider("MODÉRÉ si score ≥", 10, T_HAUT - 1, min(70, T_HAUT - 1))
 
-st.title("🦺 Warcha")
+st.title("🦺 SafeAI")
 st.caption("Plateforme d'analyse et de prévention des risques chantier : importe tes données de chantiers, "
            "mesure la qualité des prévisions, identifie les chantiers et les facteurs à risque, "
            "puis améliore le modèle en ajoutant de nouveaux chantiers.")

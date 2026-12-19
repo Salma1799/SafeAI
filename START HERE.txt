@@ -1,7 +1,7 @@
-WARCHA · VERSION AVEC VISION
+SAFEAI · VERSION AVEC VISION
 ============================
 
-1. Extrais le ZIP. Ouvre le dossier warcha.
+1. Extrais le ZIP. Ouvre le dossier SafeAI.
 2. Dans ce dossier, ouvre PowerShell et lance :
      py -m pip install -r requirements.txt -r requirements-vision.txt
      py -m streamlit run plateforme.py --server.address 127.0.0.1
@@ -9,7 +9,7 @@ WARCHA · VERSION AVEC VISION
 
 Le bouton « Analyser l'image » fait un appel à un vrai moteur, pas une
 simulation. Le moteur et les poids ne sont pas inclus dans ce ZIP.
-Sans moteur connecté, Warcha affiche une erreur, pas un résultat inventé.
+Sans moteur connecté, SafeAI affiche une erreur, pas un résultat inventé.
 
 Pour connecter le moteur en local :
 - Installe et démarre Roboflow Inference Server sur ce même ordinateur,

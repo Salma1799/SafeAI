@@ -1,4 +1,4 @@
-"""Warcha : détection visuelle expérimentale, indépendante du score CSV."""
+"""SafeAI : détection visuelle expérimentale, indépendante du score CSV."""
 import io
 import math
 import os
@@ -41,7 +41,7 @@ def extract_frame(data, seconds, suffix):
     if suffix not in {".mp4", ".mov", ".webm"} or not math.isfinite(seconds) or seconds < 0:
         raise ValueError("Format ou instant vidéo non pris en charge.")
     import cv2
-    with tempfile.TemporaryDirectory(prefix="warcha-video-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="safeai-video-") as tmp:
         path = os.path.join(tmp, "clip" + suffix)
         with open(path, "wb") as f:
             f.write(data)
@@ -107,10 +107,10 @@ def run_model(img, cloud=False, secret=None):
     from inference_sdk import InferenceConfiguration, InferenceHTTPClient
     endpoint = "http://127.0.0.1:9001"
     if cloud:
-        if os.getenv("WARCHA_ALLOW_CLOUD") != "1" or not secret:
+        if os.getenv("SAFEAI_ALLOW_CLOUD") != "1" or not secret:
             raise ValueError("Le cloud n'est pas activé sur ce serveur.")
         endpoint = "https://serverless.roboflow.com"
-    with tempfile.TemporaryDirectory(prefix="warcha-vision-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="safeai-vision-") as tmp:
         path = os.path.join(tmp, "frame.jpg")
         clean = img.convert("RGB")
         clean.thumbnail((1600, 1600))
@@ -138,7 +138,7 @@ def vision_tab(st):
         media = st.file_uploader("Courte vidéo (MP4, MOV, WEBM), 24 Mo max", type=["mp4", "mov", "webm"], key="vision_clip")
         seconds = st.number_input("Seconde à analyser", min_value=0.0, max_value=300.0, value=0.0, step=0.5)
         st.caption("Le prototype analyse une image au moment choisi, pas toutes les secondes de la vidéo.")
-    cloud_allowed = os.getenv("WARCHA_ALLOW_CLOUD") == "1"
+    cloud_allowed = os.getenv("SAFEAI_ALLOW_CLOUD") == "1"
     cloud = st.toggle("Utiliser Roboflow Cloud (optionnel)", value=False) if cloud_allowed else False
     key = os.getenv("ROBOFLOW_API_KEY")
     agree = False
@@ -147,7 +147,7 @@ def vision_tab(st):
         st.caption("Un clic envoie une seule image, pas la vidéo complète.")
     else:
         st.caption("Mode local : nécessite Roboflow Inference Server sur ce PC (port 9001). "
-                   "L'image n'est pas envoyée au cloud par Warcha.")
+                   "L'image n'est pas envoyée au cloud par SafeAI.")
     if not st.button("Analyser l'image", type="primary", key="vision_analyze",
                      disabled=(source != "Exemple public" and media is None) or (cloud and (not agree or not key))):
         return
@@ -168,7 +168,7 @@ def vision_tab(st):
         with st.spinner("Analyse de l'image…"):
             detections = run_model(img, cloud, key)
     except (ImportError, ModuleNotFoundError):
-        st.error("Connecteur manquant : installe requirements-vision.txt, puis relance Warcha.")
+        st.error("Connecteur manquant : installe requirements-vision.txt, puis relance SafeAI.")
         return
     except Exception:
         st.error("Analyse indisponible : vérifie que le moteur est démarré et que ce modèle y est accessible. "

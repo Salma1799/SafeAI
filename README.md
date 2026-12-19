@@ -1,8 +1,8 @@
-# Warcha
+# SafeAI
 
 **Plateforme d'analyse et de prévention des risques chantier.**
 
-Warcha analyse les données de plusieurs chantiers pour estimer où et quand le risque d'incident augmente, mesure honnêtement la qualité de ces prévisions, et propose des actions de prévention.
+SafeAI analyse les données de plusieurs chantiers pour estimer où et quand le risque d'incident augmente, mesure honnêtement la qualité de ces prévisions, et propose des actions de prévention.
 
 Projet réalisé lors du Hackathon AI for Impact (Lenovo × Enactus Morocco), UIC, décembre 2026.
 
@@ -73,7 +73,7 @@ pas une vérification en chantier.
 Le connecteur appelle par défaut `http://127.0.0.1:9001`. Ni serveur,
 ni modèle, ni clé ne sont distribués ici. Le téléchargement initial du
 modèle peut exiger un accès Roboflow. L'option Cloud ne s'affiche que si
-l'administrateur définit `WARCHA_ALLOW_CLOUD=1`, et nécessite ensuite
+l'administrateur définit `SAFEAI_ALLOW_CLOUD=1`, et nécessite ensuite
 une clé côté serveur et un accord explicite dans l'interface. Roboflow
 facture l'inférence Cloud par crédits : ne l'activez pas si l'absence de
 frais n'est pas confirmée. Une image est envoyée par clic ; aucun
