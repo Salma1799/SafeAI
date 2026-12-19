@@ -8,11 +8,21 @@ Projet réalisé lors du Hackathon AI for Impact (Lenovo × Enactus Morocco), UI
 
 ## Fonctionnalités
 
-1. **Import de données** : CSV ou Excel. Détection automatique des variables, des identifiants et du texte libre. Alertes sur le manque de données et sur les fuites de données.
-2. **Mesure des prévisions** : validation croisée **par chantier** (le modèle est testé sur des chantiers jamais vus), AUC, Brier, calibration, comparaison avec une régression logistique, courbe d'apprentissage.
-3. **Chantiers et prévention** : classement des chantiers par risque, facteurs de risque par chantier, actions de prévention associées.
-4. **Nouveaux chantiers** : scoring de nouveaux fichiers, mesure sur des chantiers jamais vus, ajout au dataset pour améliorer le modèle.
-5. **Méthode et limites** : transparence sur ce que fait (et ne fait pas) le modèle.
+| Onglet | Pour qui | Ce qu'il fait |
+|---|---|---|
+| 🏠 **Accueil** | Tout le monde | Présente SafeAI : voir, prédire, agir. |
+| 🏗️ **Mon chantier** | Chef de chantier | Fiche du chantier → score de risque par zone, **plan de prévention classé urgent et peu coûteux d'abord**, briefing du matin prêt à lire, exports CSV et TXT. |
+| 📊 **Tableau de bord HSE** | Responsable HSE | Chantiers prioritaires, risque par zone, facteurs qui font monter le risque. |
+| 📷 **Vision** | Chef de chantier | Détection expérimentale sur image (absence possible de garde-corps sur échafaudage mobile). |
+| 🧪 **Modèle (expert)** | Équipe technique | Import de données, validation croisée **par chantier**, AUC, Brier, calibration, courbe d'apprentissage, test sur de nouveaux chantiers. |
+
+### Comment le plan de prévention est classé
+
+- **Criticité = gravité × probabilité** (1 à 16), comme dans un document unique d'évaluation des risques.
+- La probabilité augmente avec les conditions du chantier (étages, vent, chaleur, engins…) et avec le **score du modèle** pour la zone.
+- Une mesure est **urgente** si sa criticité est ≥ 12, ou si elle est obligatoire pour un risque très grave.
+- Croisement avec le **coût** : *À faire aujourd'hui* (urgent, peu coûteux), *À planifier vite*, *Routine*, *À évaluer*.
+- Le catalogue des mesures est dans `prevention.py`. Les coûts sont des ordres de grandeur indicatifs ; le plan doit être validé par le responsable HSE.
 
 ## Installation
 
@@ -20,7 +30,7 @@ Python 3.9 ou plus est nécessaire.
 
 ```
 pip install -r requirements.txt
-streamlit run plateforme.py
+python -m streamlit run plateforme.py
 ```
 
 L'application s'ouvre sur `http://localhost:8501`.
@@ -44,6 +54,8 @@ L'application s'ouvre sur `http://localhost:8501`.
 | Fichier | Rôle |
 |---|---|
 | `plateforme.py` | Interface web (Streamlit) |
+| `safeai_ui.py` | Écrans métier (accueil, mon chantier, tableau de bord) et charte graphique |
+| `prevention.py` | Catalogue des mesures et priorisation urgence × coût |
 | `risk_engine.py` | Moteur d'analyse (préparation, validation, facteurs, conseils) |
 | `train_model.py` | Génère le jeu de données simulé et entraîne un modèle de référence |
 | `donnees_exemple.csv` | Jeu de données simulé |

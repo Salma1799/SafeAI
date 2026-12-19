@@ -9,8 +9,10 @@ import streamlit as st
 import risk_engine as R
 from train_model import generate_data
 from vision import vision_tab
+import safeai_ui as UI
 
-st.set_page_config(page_title="SafeAI", page_icon="🦺", layout="wide")
+st.set_page_config(page_title="SafeAI", page_icon="assets/logo.png", layout="wide")
+UI.apply_theme()
 
 
 # ------------------------------------------------------------------ Outils
@@ -44,24 +46,28 @@ def csv_bytes(df):
 
 
 # ----------------------------------------------------------------- Sidebar
-st.sidebar.title("🦺 SafeAI")
-st.sidebar.caption("Analyse et prévention des risques chantier")
+st.sidebar.caption("Le bon plan de sécurité, pour chaque chantier")
 st.sidebar.markdown(
-    "**Mode d'emploi**\n\n1. Importe ton dataset\n2. Lance l'analyse et lis les mesures\n"
-    "3. Regarde les chantiers et la prévention\n4. Teste sur de nouveaux chantiers\n5. Ajoute-les et recommence"
+    "**Parcours**\n\n1. 🏗️ Remplis la fiche de ton chantier\n2. Lis le plan : urgent et peu coûteux d'abord\n"
+    "3. Lis le briefing à l'équipe\n4. 📊 Suis tes chantiers\n5. 🧪 Améliore le modèle avec tes données"
 )
 st.sidebar.divider()
-st.sidebar.markdown("**Seuils des profils (score 0-100)**")
+st.sidebar.markdown("**Seuils des profils (onglet expert, score 0-100)**")
 T_HAUT = st.sidebar.slider("HAUT si score ≥", 50, 99, 90)
 T_MOYEN = st.sidebar.slider("MODÉRÉ si score ≥", 10, T_HAUT - 1, min(70, T_HAUT - 1))
 
-st.title("🦺 SafeAI")
-st.caption("Plateforme d'analyse et de prévention des risques chantier : importe tes données de chantiers, "
-           "mesure la qualité des prévisions, identifie les chantiers et les facteurs à risque, "
-           "puis améliore le modèle en ajoutant de nouveaux chantiers.")
-
-tabs = st.tabs(["1️⃣ Données", "2️⃣ Mesurer les prévisions", "3️⃣ Chantiers et prévention",
-                "4️⃣ Tester sur de nouveaux chantiers", "ℹ️ Méthode", "📷 Vision"])
+main = st.tabs(["🏠 Accueil", "🏗️ Mon chantier", "📊 Tableau de bord HSE", "📷 Vision", "🧪 Modèle (expert)"])
+with main[0]:
+    UI.home()
+with main[1]:
+    UI.mon_chantier()
+with main[2]:
+    UI.dashboard()
+with main[4]:
+    st.caption("Pour l'équipe technique : importer des données de chantiers, mesurer honnêtement la qualité "
+               "des prévisions et améliorer le modèle.")
+    tabs = st.tabs(["1️⃣ Données", "2️⃣ Mesurer les prévisions", "3️⃣ Chantiers et prévention",
+                    "4️⃣ Nouveaux chantiers", "ℹ️ Méthode"])
 
 # ===================================================================== 1. Données
 with tabs[0]:
@@ -386,5 +392,5 @@ with tabs[4]:
 
 
 # ======================================================================== 6. Vision
-with tabs[5]:
+with main[3]:
     vision_tab(st)
