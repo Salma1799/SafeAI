@@ -28,9 +28,9 @@ export default function Twin() {
   };
   return (
     <div>
-      <PageHeader title="Jumeau numérique" subtitle={`${site.nom} — ${site.ville} · chaque point du chantier suivi en temps réel par les caméras, le drone et le chef de chantier`} />
+      <PageHeader title="Vue 3D du chantier" subtitle={`${site.nom} — ${site.ville} · les points de contrôle placés sur le chantier (scénario simulé), suivis par les caméras, le drone et le chef de chantier`} />
       <div className="relative h-[calc(100vh-200px)] min-h-[560px] overflow-hidden rounded-2xl border border-slate-200 bg-[#dfe9f3] shadow-card">
-        <Suspense fallback={<div className="grid h-full place-items-center text-slate-500">Chargement du jumeau 3D…</div>}>
+        <Suspense fallback={<div className="grid h-full place-items-center text-slate-500">Chargement de la vue 3D…</div>}>
           <SiteTwin3D site={site} points={points} devices={devices} filter={filter} selected={sel} onSelect={setSel} topView={top} />
         </Suspense>
 

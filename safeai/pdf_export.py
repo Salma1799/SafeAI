@@ -20,7 +20,7 @@ QUAD_BG = {
 LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.png"
 
 
-def plan_pdf(site, plan, scores, brief: str, du_jour=None, validation=None, darija: str | None = None) -> bytes:
+def plan_pdf(site, plan, scores, brief: str, du_jour=None, validation=None) -> bytes:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm,
                             topMargin=14 * mm, bottomMargin=14 * mm,
@@ -51,11 +51,11 @@ def plan_pdf(site, plan, scores, brief: str, du_jour=None, validation=None, dari
     if du_jour:
         by = plan.set_index("Code")
         story.append(Paragraph(f"Plan du jour : {len(du_jour)} mesures sur {len(plan)} possibles", h2))
-        jt = [["#", "Mesure du jour", "Risque évité", "Coût", "Responsable"]]
+        jt = [["#", "Mesure du jour", "Risque évité", "Type", "Responsable"]]
         for i, c in enumerate(du_jour, 1):
             r = by.loc[c]
-            jt.append([str(i), Paragraph(r["Mesure"], cell), Paragraph(r["Risque"], cell), r["Coût"],
-                       Paragraph(r["Responsable"], cell)])
+            jt.append([str(i), Paragraph(r["Mesure"] + f"<br/><font size=7 color='#4A5163'>Parce que : {r['Origine']}</font>", cell),
+                       Paragraph(r["Risque"], cell), Paragraph(r["Type"], cell), Paragraph(r["Responsable"], cell)])
         t0 = Table(jt, colWidths=[7 * mm, 86 * mm, 36 * mm, 15 * mm, 34 * mm], repeatRows=1)
         t0.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), RED), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                                 ("FONTSIZE", (0, 0), (-1, -1), 8.5), ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -80,10 +80,6 @@ def plan_pdf(site, plan, scores, brief: str, du_jour=None, validation=None, dari
     story.append(Paragraph("Briefing du matin", h2))
     for line in brief.splitlines():
         story.append(Paragraph(line or "&nbsp;", body))
-    if darija:
-        story.append(Paragraph("Briefing en Darija", h2))
-        for line in darija.splitlines():
-            story.append(Paragraph(line or "&nbsp;", body))
     story += [Spacer(1, 10),
               Paragraph("Criticité = gravité × probabilité (1 à 16). Coûts : ordres de grandeur indicatifs. "
                         "Plan proposé par SafeAI, à valider par le responsable HSE.", small),
@@ -123,7 +119,10 @@ def report_pdf(rep: dict) -> bytes:
            ["Protections constatées manquantes / corrigées", f"{pr['constatees']} / {pr['corrigees']}"],
            ["Presque-accidents signalés / traités", f"{pa['total']} / {pa['traites']}"],
            ["Délai moyen de traitement", f"{pa['delai_moyen_h']} h" if pa["delai_moyen_h"] is not None else "—"],
-           ["Jours avec briefing en Darija", str(b["jours"])],
+           ["Jours avec briefing du matin", str(b["jours"])],
+           ["Constats vérifiés par le chef / fausses détections",
+            f"{rep['constats']['verifies']} / {rep['constats']['fausses_alertes']}"],
+           ["Questions de vérification justes", f"{rep['quiz']['justes']} / {rep['quiz']['reponses']}"],
            ["Temps HSE gagné (hypothèse)", f"≈ {t['plans'] * t['minutes_par_plan']} min "
                                            f"({t['minutes_par_plan']} min par plan, à mesurer)"]]
     tb = Table(kpi, colWidths=[95 * mm, 83 * mm])

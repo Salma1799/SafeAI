@@ -27,7 +27,8 @@ function Quadrant({ i, plan, onToggle }: { i: number; plan: Plan; onToggle: (r: 
               <div className={clsx("text-[0.9rem] leading-snug", r.fait ? "text-slate-400 line-through" : "font-medium text-slate-800")}>
                 {r.mesure}{r.obligatoire && <span className="chip ml-1.5 bg-night-50 px-1.5 text-[0.65rem] text-night-700">Obligatoire</span>}
               </div>
-              <div className="text-xs text-slate-500">{r.responsable} · {r.ordre_grandeur}{r.aujourdhui && <b className="ml-1 text-brand-600">· du jour</b>}</div>
+              <div className="text-xs text-slate-500">{r.type} · {r.responsable} · {r.ordre_grandeur}{r.aujourdhui && <b className="ml-1 text-brand-600">· du jour</b>}</div>
+              <div className="text-[0.7rem] text-slate-400">Parce que : {r.origine.toLowerCase()}</div>
             </div>
           </li>
         ))}
@@ -62,12 +63,13 @@ function ValidationCard({ plan, siteId, onChange }: { plan: Plan; siteId: string
   const v = plan.validation;
   const today = plan.du_jour.map((c) => plan.rows.find((r) => r.code === c)!).filter(Boolean);
   return (
-    <Card title="Plan du jour" subtitle="L'IA propose, le responsable HSE décide"
+    <Card title="Plan du jour" subtitle="L'IA propose et alerte ; le chef de chantier ou le HSE décide"
       actions={v ? <span className="chip bg-emerald-50 text-emerald-700"><BadgeCheck size={14} />Validé</span> : <span className="chip bg-amber-50 text-amber-700">À valider</span>}>
       <ol className="space-y-1.5 text-sm">
         {today.map((r, i) => (
           <li key={r.code} className="flex gap-2"><span className="w-4 text-slate-400">{i + 1}.</span>
-            <span className={r.fait ? "text-slate-400 line-through" : "text-slate-800"}>{r.mesure}</span></li>
+            <span className={r.fait ? "text-slate-400 line-through" : "text-slate-800"}>{r.mesure}
+              <span className={clsx("chip ml-1.5 px-1.5 text-[0.65rem]", r.type.startsWith("Protection") ? "bg-night-50 text-night-700" : r.type.startsWith("Organisation") ? "bg-slate-100 text-slate-600" : "bg-site-100 text-site-700")}>{r.type.split(" ")[0] === "Équipement" ? "EPI" : r.type.split(" ")[0] === "Protection" ? "Collectif" : "Organisation"}</span></span></li>
         ))}
       </ol>
       {v ? (
@@ -115,7 +117,7 @@ export default function Prevention() {
           <div className="flex justify-between text-sm"><span className="font-semibold text-slate-700">Avancement du plan</span><span className="text-slate-500">{done} / {plan.rows.length} mesures faites</span></div>
           <div className="mt-2 h-2.5 rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${(100 * done) / plan.rows.length}%` }} /></div>
         </div>
-        <div className="text-sm text-slate-500">Criticité = gravité × probabilité · la probabilité tient compte du modèle, de la météo et des caméras</div>
+        <div className="text-sm text-slate-500">Pyramide : protection collective, puis organisation, puis EPI · criticité = gravité × niveau de risque (modèle, météo, caméras)</div>
       </div>
       <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
         <div className="grid gap-4 md:grid-cols-2">

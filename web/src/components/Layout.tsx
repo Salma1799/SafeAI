@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import {
-  BarChart3, Bell, Box, Building2, Camera, ChevronDown, ClipboardCheck, CloudSun, Cpu, FileBarChart2, FileText, Languages,
+  Bell, Box, Building2, Camera, ChevronDown, ClipboardCheck, CloudSun, Cpu, FileBarChart2, FileText, FlaskConical, Megaphone,
   LayoutDashboard, LogOut, Map, Plus, Radio, TriangleAlert, Volume2, VolumeX, X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -21,7 +21,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
       { to: "/", label: "Tableau de bord", icon: <LayoutDashboard size={19} /> },
       { to: "/fiche", label: "Fiche chantier", icon: <FileText size={19} /> },
       { to: "/prevention", label: "Plan de prévention", icon: <ClipboardCheck size={19} /> },
-      { to: "/briefing", label: "Briefing Darija", icon: <Languages size={19} /> },
+      { to: "/briefing", label: "Briefing du matin", icon: <Megaphone size={19} /> },
     ],
   },
   {
@@ -36,7 +36,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
   {
     title: "Chantier",
     items: [
-      { to: "/jumeau", label: "Jumeau numérique", icon: <Box size={19} /> },
+      { to: "/jumeau", label: "Vue 3D du chantier", icon: <Box size={19} /> },
       { to: "/plan-chantier", label: "Plan interactif", icon: <Map size={19} /> },
       { to: "/appareils", label: "Appareils", icon: <Radio size={19} /> },
     ],
@@ -45,16 +45,16 @@ const NAV: { title?: string; items: NavItem[] }[] = [
     title: "Gestion",
     items: [
       { to: "/rapports", label: "Rapports", icon: <FileBarChart2 size={19} /> },
-      { to: "/portefeuille", label: "Tous les chantiers", icon: <BarChart3 size={19} /> },
+      { to: "/test-modele", label: "Test du modèle", icon: <FlaskConical size={19} /> },
     ],
   },
 ];
 
 const TITLES: Record<string, string> = {
-  "/": "Tableau de bord", "/fiche": "Fiche chantier", "/prevention": "Plan de prévention", "/briefing": "Briefing Darija",
+  "/": "Tableau de bord", "/fiche": "Fiche chantier", "/prevention": "Plan de prévention", "/briefing": "Briefing du matin",
   "/constats": "Caméras et constats", "/presque-accidents": "Presque-accidents", "/alertes": "Alertes", "/meteo": "Météo & vent",
-  "/jumeau": "Jumeau numérique", "/plan-chantier": "Plan interactif", "/appareils": "Appareils", "/rapports": "Rapports",
-  "/portefeuille": "Tous les chantiers",
+  "/jumeau": "Vue 3D du chantier", "/plan-chantier": "Plan interactif", "/appareils": "Appareils", "/rapports": "Rapports",
+  "/test-modele": "Test du modèle",
 };
 
 function OnSite() {
@@ -67,7 +67,7 @@ function OnSite() {
         <Cpu size={14} />PC IA sur place{h?.hors_ligne ? " · hors ligne" : ""}
       </div>
       <div>Images effacées après analyse{h ? ` · v${h.version}` : ""}</div>
-      {h?.llm_darija && <div>LLM Darija local branché</div>}
+      {h?.llm && <div>IA générative locale branchée</div>}
     </div>
   );
 }
@@ -79,7 +79,7 @@ function Sidebar() {
       <Link to="/" className="flex items-center gap-3 px-5 pb-5 pt-5">
         <img src="/logo_light.png" alt="SafeAI" className="h-11 w-auto" />
       </Link>
-      <div className="-mt-3 px-5 pb-4 text-[0.8rem] leading-snug text-night-300">Jumeau numérique et prévention des chantiers</div>
+      <div className="-mt-3 px-5 pb-4 text-[0.8rem] leading-snug text-night-300">Voir, prédire, agir · le chef décide</div>
       <nav className="scrollbar-thin flex-1 overflow-y-auto px-3">
         {NAV.map((g, i) => (
           <div key={i} className="mb-3">
@@ -241,6 +241,9 @@ export default function Layout() {
           <div className="text-[1.02rem] text-slate-500">SafeAI <span className="mx-1.5 text-slate-300">/</span><span className="font-semibold text-slate-900">{title}</span></div>
           <SitePicker />
           <div className="flex-1" />
+          <span className="chip bg-site-100 px-3 py-1 text-site-700 ring-1 ring-site-300" title="Chantiers, photos et incidents d'exemple : aucun capteur réel ni chantier connecté">
+            Scénario simulé · démo
+          </span>
           <button onClick={() => setPanel(!panel)} className="relative grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-white shadow-card hover:bg-slate-50" aria-label="Alertes">
             <Bell size={20} className="text-slate-700" />
             {unread > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand-500 px-1 text-[0.7rem] font-bold text-white">{unread}</span>}

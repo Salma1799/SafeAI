@@ -10,7 +10,7 @@ import Dashboard from "./pages/Dashboard";
 import Devices from "./pages/Devices";
 import Login from "./pages/Login";
 import PointPage from "./pages/PointPage";
-import Portfolio from "./pages/Portfolio";
+import ModelTest from "./pages/ModelTest";
 import Prevention from "./pages/Prevention";
 import SitePlan from "./pages/SitePlan";
 import Twin from "./pages/Twin";
@@ -37,7 +37,8 @@ export default function App() {
         <Route path="meteo" element={<WeatherPage />} />
         <Route path="prevention" element={<Prevention />} />
         <Route path="appareils" element={<Devices />} />
-        <Route path="portefeuille" element={<Portfolio />} />
+        <Route path="test-modele" element={<ModelTest />} />
+        <Route path="portefeuille" element={<Navigate to="/test-modele" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

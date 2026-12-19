@@ -15,15 +15,16 @@ export interface SiteDetail {
 export interface Point {
   n: number; label: string; kind: string; zone: string; floor: number; x: number; y: number; z: number; status: Status;
   status_label: string; title: string; description: string; advice: string; mesure: string; source: string; observed_at: string;
+  verification?: { verdict: "confirme" | "fausse_alerte" | "corrige"; a: string } | null;
 }
 export interface PointDetail extends Point {
-  mesure_detail: { code: string; mesure: string; risque: string; obligatoire: boolean; responsable: string; darija: Consigne } | null;
+  mesure_detail: { code: string; mesure: string; risque: string; obligatoire: boolean; responsable: string; consigne: Consigne } | null;
   history: { date: string; status: Status }[];
 }
 export interface PlanRow {
   rang: number; code: string; mesure: string; risque: string; priorite: string; quadrant: number; criticite: number;
   gravite: string; cout: string; cout_niveau: number; ordre_grandeur: string; obligatoire: boolean; responsable: string;
-  zone: string; fait: boolean; probabilite: number; equipes: string[]; reference: string; constat: string; aujourdhui: boolean;
+  zone: string; fait: boolean; probabilite: number; type: string; origine: string; equipes: string[]; reference: string; constat: string; aujourdhui: boolean;
 }
 export interface Validation { site: string; jour: string; par: string; commentaire: string; codes: string[]; a: string }
 export interface Plan {
@@ -33,13 +34,14 @@ export interface Plan {
 export interface FicheInput {
   nom: string; ville: string; region: string; adresse: string; nb_etages: number; effectif: number; nb_sous_traitants: number;
   phases: string[]; echafaudages: boolean; tremies: boolean; profondeur_fouille: number; travaux_electriques: boolean;
-  travail_nuit: boolean; nb_engins: number; quasi_accidents_7j: number; taux_non_conformite: number;
+  travail_nuit: boolean; saison_ete: boolean; nouveaux_ouvriers: number; type_chantier: string; nb_engins: number; quasi_accidents_7j: number; taux_non_conformite: number;
 }
-export interface Consigne { code: string; latin: string; arabe: string }
+export interface Verification { question: string; choix: string[]; bonne: number }
+export interface Consigne { code: string; texte: string; verification: Verification }
 export interface Briefing {
-  consignes: Consigne[]; latin: string; arabe: string; francais: string; source: string; llm?: string; llm_disponible: boolean;
-  equipes: { id: string; nom: string; consignes: Consigne[]; latin: string; arabe: string }[];
-  envoyes: { equipe: string; canal: string; a: string }[]; chantier: string; mesures: PlanRow[];
+  consignes: Consigne[]; texte: string; source: string; llm?: string; llm_disponible: boolean; valide: Validation | null;
+  equipes: { id: string; nom: string; consignes: Consigne[]; texte: string }[];
+  envoyes: { equipe: string; canal: string; a: string }[]; chantier: string; mesures: PlanRow[]; quiz: { reponses: number; justes: number };
 }
 export interface NearMiss {
   id: number; site: string; date: string; zone: string; categorie: string; description: string; gravite: number; source: string;
@@ -51,13 +53,30 @@ export interface Report {
   protections: { constatees: number; corrigees: number; points_danger: number; points: number };
   presque_accidents: { total: number; traites: number; en_cours: number; delai_moyen_h: number | null };
   briefings: { jours: number; aujourdhui: boolean; total: number };
+  constats: { verifies: number; fausses_alertes: number; confirmes: number }; quiz: { reponses: number; justes: number };
   temps_hse: { minutes_par_plan: number; plans: number; hypothese: boolean };
   historique: { jour: string; mesures: number; briefing: boolean }[];
   journal: { id: number; a: string; acteur: string; action: string; detail: string }[];
   scores: Record<string, number>;
 }
-export interface Constat { id: number; a: string; personnes: number; avec_casque: number; sans_casque: number; source: string }
-export interface Health { ok: boolean; version: string; hors_ligne: boolean; llm_darija: boolean; images_conservees: boolean; referentiel: number }
+export interface Constat { id: number; a: string; personnes: number; avec_casque: number; sans_casque: number; avec_gilet: number; sans_gilet: number; ms: number | null; source: string }
+export interface Risques {
+  classement: { id: string; risque: string; rang: number; niveau: string; rang_base: number; facteurs: string[] }[];
+  base_simple: { risque: string; rang: number }[]; le_modele_change_l_ordre: boolean; verdict: string; non_concernes: string[];
+}
+export interface ModelResult { auc: number; incidents: number; manques: number; detectes_pct: number | null; fausses_alertes: number; fausses_par_chantier_semaine: number }
+export interface ModelTest {
+  donnees: { chantiers: number; creneaux: number; incidents: number; simulees: boolean; groupes_de_test: number };
+  modele: ModelResult; base_simple: ModelResult; regression_logistique_auc: number; gain_auc: number; stabilite_pct: number;
+  part_alertee_pct: number; verdict: { garder_le_modele: boolean; texte: string };
+  folds: { groupe: number; chantiers_test: number; auc_modele: number; auc_base: number; zone_top: string }[];
+  importance: { facteur: string; poids: number }[];
+}
+export interface Checklist {
+  constats: { type: string; code: string; zone: string; points: number[]; titre: string; lieu: string; statut: Status; verifie: boolean }[];
+  relances: { type: string; code: string; titre: string; responsable: string }[]; non_verifie: string[]; doublons_regroupes: number;
+}
+export interface Health { ok: boolean; version: string; hors_ligne: boolean; llm: boolean; modele_vision: string; images_conservees: boolean; referentiel: number }
 export interface Alert {
   id: string; niveau: "urgent" | "attention" | "info"; type: string; point: number | null; titre: string; texte: string;
   conseil: string; lieu: string; date: string; source: string; lu: boolean; site: string; site_nom: string;
@@ -113,14 +132,21 @@ export const api = {
     req<NearMiss>(`/api/sites/${id}/near-misses`, { method: "POST", body: JSON.stringify(b) }),
   updateNearMiss: (nid: number, b: Partial<Pick<NearMiss, "statut" | "cause" | "action" | "mesure">>) =>
     req<NearMiss>(`/api/near-misses/${nid}`, { method: "PATCH", body: JSON.stringify(b) }),
+  quiz: (id: string, equipe: string, code: string, choix: number) =>
+    req<{ juste: boolean; bonne: number; consigne: string }>(`/api/sites/${id}/briefing/quiz`, { method: "POST", body: JSON.stringify({ equipe, code, choix }) }),
+  risques: (id: string) => req<Risques>(`/api/sites/${id}/risques`),
+  modelTest: () => req<ModelTest>("/api/model/test"),
+  checklist: (id: string) => req<Checklist>(`/api/sites/${id}/checklist`),
+  verify: (id: string, n: number, verdict: string) => req(`/api/sites/${id}/points/${n}/verify`, { method: "POST", body: JSON.stringify({ verdict }) }),
   report: (id: string) => req<Report>(`/api/sites/${id}/report`),
   constats: (id: string) => req<Constat[]>(`/api/sites/${id}/constats`),
-  ppe: async (id: string, file?: File) => {
+  ppe: async (id: string, file?: Blob, source?: string) => {
     const fd = new FormData();
-    if (file) fd.append("file", file);
-    const r = await fetch(`/api/sites/${id}/vision/ppe`, { method: "POST", body: fd });
+    if (file) fd.append("file", file, "image.jpg");
+    const r = await fetch(`/api/sites/${id}/vision/ppe${source ? `?source=${encodeURIComponent(source)}` : ""}`, { method: "POST", body: fd });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail ?? "Analyse indisponible");
-    return r.json() as Promise<{ avec_casque: number; sans_casque: number; taux_conformite: number | null; image: string;
-      image_conservee: boolean; detections: { label: string; conf: number; missing: boolean }[] }>;
+    return r.json() as Promise<{ avec_casque: number; sans_casque: number; avec_gilet: number; sans_gilet: number; personnes: number;
+      taux_conformite: number | null; image: string; image_conservee: boolean; temps_ms: number; modele: string;
+      detections: { label: string; kind: string; conf: number; missing: boolean }[] }>;
   },
 };

@@ -56,11 +56,46 @@ def test_plan_du_jour_et_validation_hse():
     assert c.post("/api/sites/al-amal/plan/validate", json={"par": ""}).status_code == 422
 
 
-def test_briefing_darija():
+def test_briefing_du_matin_et_question_de_verification():
     b = c.get("/api/sites/al-amal/briefing").json()
-    assert "Sba7 l-khir" in b["latin"] and len(b["mesures"]) == 6 and b["equipes"]
+    assert b["texte"].startswith("Bonjour") and len(b["mesures"]) == 6 and b["equipes"]
     assert c.post("/api/sites/al-amal/briefing/sent", json={"equipe": "levage", "canal": "whatsapp"}).json()["ok"]
     assert c.post("/api/sites/al-amal/briefing/sent", json={"equipe": "inconnue"}).status_code == 400
+    q = b["consignes"][0]["verification"]
+    r = c.post("/api/sites/al-amal/briefing/quiz", json={"equipe": "tous", "code": b["consignes"][0]["code"], "choix": q["bonne"]})
+    assert r.json()["juste"] is True
+    assert c.get("/api/sites/al-amal/briefing").json()["quiz"]["justes"] >= 1
+
+
+def test_risques_classes_sans_probabilite():
+    r = c.get("/api/sites/al-amal/risques").json()
+    assert r["classement"][0]["risque"] == "Chute de hauteur"
+    assert all("rang" in x and x["facteurs"] for x in r["classement"])
+    assert "Ensevelissement en fouille" in r["non_concernes"]
+    assert not any(k in str(r) for k in ("probabilite", "%"))
+
+
+def test_test_du_modele_chantiers_jamais_vus():
+    t = c.get("/api/model/test").json()
+    assert t["donnees"]["simulees"] is True and t["donnees"]["groupes_de_test"] == 5
+    assert {"auc", "manques", "fausses_par_chantier_semaine"} <= set(t["modele"]) <= set(t["base_simple"]) | {"auc"}
+    assert isinstance(t["verdict"]["garder_le_modele"], bool)
+
+
+def test_constats_valides_par_le_chef_et_checklist():
+    assert c.post("/api/sites/al-amal/points/1/verify", json={"verdict": "fausse_alerte"}).json()["ok"]
+    assert c.post("/api/sites/al-amal/points/999/verify", json={"verdict": "confirme"}).status_code == 404
+    p1 = next(p for p in c.get("/api/sites/al-amal/points").json() if p["n"] == 1)
+    assert p1["verification"]["verdict"] == "fausse_alerte"
+    ck = c.get("/api/sites/al-amal/checklist").json()
+    assert ck["constats"] and ck["relances"] and ck["non_verifie"]
+    assert c.get("/api/sites/al-amal/report").json()["constats"]["fausses_alertes"] >= 1
+
+
+def test_plan_montre_origine_et_type():
+    rows = c.get("/api/sites/al-amal/plan").json()["rows"]
+    assert all(r["origine"] and r["type"] for r in rows)
+    assert {r["type"] for r in rows} == {"Protection collective", "Organisation", "Équipement individuel (EPI)"}
 
 
 def test_presque_accident_du_signalement_au_traitement():
@@ -93,4 +128,4 @@ def test_sante_et_referentiel():
     h = c.get("/api/health").json()
     assert h["ok"] and h["images_conservees"] is False
     ref = c.get("/api/referentiel").json()
-    assert len(ref) == h["referentiel"] and all(m["darija"]["latin"] for m in ref)
+    assert len(ref) == h["referentiel"] and all(m["consigne"]["texte"] and m["origine"] for m in ref)

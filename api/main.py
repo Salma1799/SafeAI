@@ -30,8 +30,10 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
 from api.demo import DEVICES, SITES, point_dict  # noqa: E402
-from safeai import darija as D  # noqa: E402
+from safeai import briefing as B  # noqa: E402
+from safeai import model_eval as ME  # noqa: E402
 from safeai import risk_engine as R  # noqa: E402
+from safeai import risques as RQ  # noqa: E402
 from safeai import weather as W  # noqa: E402
 from safeai.prevention import (  # noqa: E402
     CATALOGUE,
@@ -49,7 +51,7 @@ from safeai.train_model import generate_data  # noqa: E402
 
 VERSION = "2.0.0"
 app = FastAPI(title="SafeAI API", version=VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json",
-              description="Jumeau numérique et plan de prévention des chantiers · tourne sur place, hors ligne.")
+              description="Plan de prévention des chantiers : voir, prédire, agir · tourne sur place, hors ligne.")
 
 DEMO_EMAIL, DEMO_PASSWORD = "demo@safeai.ma", "safeai-2026"
 ZONE_LABELS = {"gros_oeuvre": "Gros œuvre", "levage_grue": "Levage (grue)", "fouilles": "Fouilles",
@@ -93,7 +95,7 @@ def points(s):
 
 def last_ppe(site_id):
     c = DB.constats(site_id, 1)
-    return c[0]["sans_casque"] if c else None
+    return (c[0]["sans_casque"] + (c[0].get("sans_gilet") or 0)) if c else None
 
 
 def fiche(s):
@@ -158,6 +160,7 @@ def plan_for(site_id):
                      "cout_niveau": int(r["_cout"]), "ordre_grandeur": r["Ordre de grandeur"],
                      "obligatoire": bool(r["Obligatoire"]), "responsable": r["Responsable"], "zone": r["Zone"],
                      "equipes": r["Équipes"].split(","), "reference": r["Référence"], "constat": r["Constat"],
+                     "type": r["Type"], "origine": r["Origine"],
                      "aujourdhui": r["Code"] in jour, "fait": r["Code"] in done})
     return s, f, scores, plan, jour, rows, round((time.perf_counter() - t0) * 1000)
 
@@ -188,6 +191,9 @@ class Fiche(BaseModel):
     profondeur_fouille: float = Field(0, ge=0, le=40)
     travaux_electriques: bool = True
     travail_nuit: bool = False
+    saison_ete: bool = False
+    nouveaux_ouvriers: int = Field(0, ge=0, le=500)
+    type_chantier: Literal["immeuble", "villa", "route", "parking"] = "immeuble"
     nb_engins: int = Field(1, ge=0, le=100)
     quasi_accidents_7j: int = Field(0, ge=0, le=100)
     taux_non_conformite: float = Field(10, ge=0, le=100)
@@ -214,6 +220,10 @@ class NearMissUpdate(BaseModel):
     mesure: str | None = None
 
 
+class Verdict(BaseModel):
+    verdict: Literal["confirme", "fausse_alerte", "corrige"]
+
+
 class BriefingSent(BaseModel):
     equipe: str = "tous"
     canal: Literal["lecture", "whatsapp", "impression"] = "lecture"
@@ -222,9 +232,10 @@ class BriefingSent(BaseModel):
 # ------------------------------------------------------------------ Routes : système
 @app.get("/api/health")
 def health():
-    """État du PC sur place : version, mode hors ligne, LLM Darija branché ou non."""
+    """État du PC sur place : version, mode hors ligne, modèle de langue local branché ou non, modèle de vision."""
     return {"ok": True, "version": VERSION, "hors_ligne": bool(os.getenv("SAFEAI_WEATHER_FIXTURE")),
-            "llm_darija": bool(os.getenv("SAFEAI_LLM_URL")), "images_conservees": False,
+            "llm": bool(os.getenv("SAFEAI_LLM_URL")), "images_conservees": False,
+            "modele_vision": os.getenv("SAFEAI_PPE_REPO", "killuminati1/construction-ppe-yolov8"),
             "referentiel": len(CATALOGUE)}
 
 
@@ -243,7 +254,8 @@ def _fiche_json(f):
             "quasi_accidents_7j": f.quasi_accidents_7j, "non_conformites": f.taux_non_conformite,
             "casques_manquants": f.casques_manquants, "echafaudages": f.echafaudages, "tremies": f.tremies,
             "profondeur_fouille": f.profondeur_fouille, "travaux_electriques": f.travaux_electriques,
-            "travail_nuit": f.travail_nuit}
+            "travail_nuit": f.travail_nuit, "saison_ete": f.saison_ete, "nouveaux_ouvriers": f.nouveaux_ouvriers,
+            "type_chantier": f.type_chantier}
 
 
 @app.get("/api/sites")
@@ -279,7 +291,7 @@ def slug(txt):
 
 
 def _layout(b: Fiche):
-    """Géométrie par défaut du jumeau pour un nouveau chantier (bâtiment, grue, zones)."""
+    """Géométrie par défaut de la vue 3D pour un nouveau chantier (bâtiment, grue, zones)."""
     pit = b.profondeur_fouille if "fouilles" in b.phases else 0
     w, d = (34, 22) if pit else (30, 16)
     building = {"x": 0, "y": 0, "w": w, "d": d, "floors": max(1, b.nb_etages + 1), "built": max(1, b.nb_etages)}
@@ -322,6 +334,7 @@ def _site_from(b: Fiche):
                 nb_sous_traitants=b.nb_sous_traitants, phases=tuple(b.phases), echafaudages=b.echafaudages,
                 tremies=b.tremies, profondeur_fouille=b.profondeur_fouille,
                 travaux_electriques=b.travaux_electriques, travail_nuit=b.travail_nuit, nb_engins=b.nb_engins,
+                saison_ete=b.saison_ete, nouveaux_ouvriers=b.nouveaux_ouvriers, type_chantier=b.type_chantier,
                 quasi_accidents_7j=b.quasi_accidents_7j, taux_non_conformite=b.taux_non_conformite)
 
 
@@ -344,7 +357,63 @@ def update_fiche(site_id: str, b: Fiche):
 
 @app.get("/api/sites/{site_id}/points")
 def get_points(site_id: str):
-    return points(site_or_404(site_id))
+    v = DB.verifications(site_id)
+    return [p | {"verification": v.get(p["n"])} for p in points(site_or_404(site_id))]
+
+
+@app.post("/api/sites/{site_id}/points/{n}/verify")
+def verify_point(site_id: str, n: int, body: Verdict):
+    """Le chef valide chaque constat : confirmé, fausse détection, ou corrigé sur place."""
+    s = site_or_404(site_id)
+    if not any(p["n"] == n for p in points(s)):
+        raise HTTPException(404, "Point inconnu")
+    DB.verify(site_id, n, body.verdict)
+    return {"ok": True}
+
+
+@app.get("/api/sites/{site_id}/checklist")
+def checklist(site_id: str):
+    """Checklist de vérification préparée automatiquement : constats regroupés (un par mesure et par zone),
+    puis relance des mesures du jour pas encore confirmées. Une personne habilitée valide toujours."""
+    s, _, _, _, _, rows, _ = plan_for(site_id)
+    v = DB.verifications(site_id)
+    groupes = {}
+    for p in points(s):
+        if p["status"] == "securise":
+            continue
+        k = (p["mesure"], p["zone"])
+        groupes.setdefault(k, []).append(p)
+    items = []
+    for (code, zone), pts in groupes.items():
+        pts.sort(key=lambda p: ["danger", "attention", "a_verifier"].index(p["status"]))
+        extra = len(pts) - 1
+        regroupes = f" (+{extra} constat{'s' if extra > 1 else ''} regroupé{'s' if extra > 1 else ''})" if extra else ""
+        items.append({"type": "constat", "code": code, "zone": ZONE_LABELS.get(zone, zone), "points": [p["n"] for p in pts],
+                      "titre": pts[0]["title"] + regroupes,
+                      "lieu": pts[0]["label"], "statut": pts[0]["status"],
+                      "verifie": all(p["n"] in v for p in pts)})
+    relances = [{"type": "relance", "code": r["code"], "titre": r["mesure"], "responsable": r["responsable"]}
+                for r in rows if r["aujourdhui"] and not r["fait"]]
+    hors_champ = [p["label"] for p in points(s) if p["status"] == "a_verifier"]
+    return {"constats": items, "relances": relances, "non_verifie": hors_champ,
+            "doublons_regroupes": sum(len(i["points"]) - 1 for i in items)}
+
+
+@app.get("/api/sites/{site_id}/risques")
+def get_risques(site_id: str):
+    """Les types de risques classés pour ce chantier, avec leurs facteurs. Jamais une probabilité d'accident."""
+    s = site_or_404(site_id)
+    f = fiche(s)
+    return RQ.classer(f, zone_scores(f), constats(s), DB.near_misses(site_id))
+
+
+@app.get("/api/model/test")
+def model_test():
+    """Test honnête du modèle : chantiers de test jamais vus, comparaison avec une base simple."""
+    m = model()
+    if "eval" not in m:
+        m["eval"] = ME.evaluer(m["prep"], m["res"])
+    return m["eval"]
 
 
 @app.get("/api/sites/{site_id}/points/{n}")
@@ -362,7 +431,7 @@ def get_point(site_id: str, n: int):
         hist.append({"date": (base - timedelta(days=2 - i)).isoformat(timespec="minutes"), "status": st_})
     return p | {"mesure_detail": None if not m else {"code": m.code, "mesure": m.mesure, "risque": m.risque,
                                                       "obligatoire": m.obligatoire, "responsable": m.responsable,
-                                                      "darija": D.consigne(m.code)},
+                                                      "consigne": B.consigne(m.code)},
                 "history": hist}
 
 
@@ -403,7 +472,7 @@ def plan_pdf(site_id: str):
     from safeai.pdf_export import plan_pdf as make_pdf
     s, f, scores, plan, jour, _, _ = plan_for(site_id)
     pdf = make_pdf(f, plan, {ZONE_LABELS[k]: v for k, v in scores.items()}, briefing(f, plan),
-                   du_jour=jour, validation=DB.validation(site_id), darija=D.briefing_darija(f, jour)["latin"])
+                   du_jour=jour, validation=DB.validation(site_id))
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="plan_{site_id}_{today()}.pdf"'})
 
@@ -413,21 +482,29 @@ def referentiel():
     """Le référentiel complet des mesures (règles écrites, sans IA)."""
     return [{"code": m.code, "mesure": m.mesure, "risque": m.risque, "zone": m.zone, "gravite": m.gravite,
              "cout": m.cout, "obligatoire": m.obligatoire, "responsable": m.responsable,
-             "equipes": list(m.equipes), "reference": m.reference, "darija": D.consigne(m.code)} for m in CATALOGUE]
+             "equipes": list(m.equipes), "reference": m.reference, "type": m.type, "origine": m.origine,
+             "consigne": B.consigne(m.code)} for m in CATALOGUE]
 
 
-# ------------------------------------------------------------------ Routes : briefing Darija
+# ------------------------------------------------------------------ Routes : briefing du matin
+class QuizAnswer(BaseModel):
+    equipe: str = "tous"
+    code: str
+    choix: int = Field(ge=0, le=5)
+
+
 @app.get("/api/sites/{site_id}/briefing")
 def get_briefing(site_id: str, llm: bool = False):
+    """Briefing du matin à partir des mesures du jour, une version par équipe, avec une question de vérification."""
     s, f, _, plan, jour, rows, _ = plan_for(site_id)
-    b = D.briefing_darija(f, jour)
+    b = B.briefing_du_matin(f, jour)
     if llm:
-        txt = D.ameliorer_avec_llm(f, jour)
+        txt = B.ameliorer_avec_llm(f, jour)
         if txt:
-            b |= {"llm": txt, "source": "LLM Darija local + règles du référentiel"}
-    sent = DB.briefings(site_id, today())
-    return b | {"francais": briefing(f, plan), "envoyes": sent, "chantier": s["nom"],
-                "mesures": [r for r in rows if r["aujourdhui"]], "llm_disponible": bool(os.getenv("SAFEAI_LLM_URL"))}
+            b |= {"llm": txt, "source": "IA générative locale, à partir des mesures validées"}
+    return b | {"envoyes": DB.briefings(site_id, today()), "chantier": s["nom"], "valide": DB.validation(site_id),
+                "mesures": [r for r in rows if r["aujourdhui"]], "llm_disponible": bool(os.getenv("SAFEAI_LLM_URL")),
+                "quiz": DB.quiz_stats(site_id)}
 
 
 @app.post("/api/sites/{site_id}/briefing/sent")
@@ -437,6 +514,18 @@ def briefing_sent(site_id: str, body: BriefingSent):
         raise HTTPException(400, "Équipe inconnue")
     DB.briefing_sent(site_id, body.equipe, body.canal)
     return {"ok": True}
+
+
+@app.post("/api/sites/{site_id}/briefing/quiz")
+def answer_quiz(site_id: str, body: QuizAnswer):
+    """Réponse d'un ouvrier à la question de vérification (sans nom : on mesure la compréhension, pas la personne)."""
+    site_or_404(site_id)
+    if body.code not in CODES or body.equipe not in EQUIPES:
+        raise HTTPException(400, "Mesure ou équipe inconnue")
+    q = B.question(body.code)
+    juste = body.choix == q["bonne"]
+    DB.add_quiz(site_id, body.equipe, body.code, juste)
+    return {"juste": juste, "bonne": q["bonne"], "consigne": B.CONSIGNES[body.code]}
 
 
 # ------------------------------------------------------------------ Routes : presque-accidents
@@ -484,8 +573,9 @@ def _alerts(site_id):
     miss = last_ppe(site_id) or 0
     if miss:
         c = DB.constats(site_id, 1)[0]
+        quoi = " et ".join(t for t, n in (("sans casque", c["sans_casque"]), ("sans gilet", c.get("sans_gilet") or 0)) if n)
         out.append({"id": f"{site_id}-ppe-{c['id']}", "niveau": "urgent", "type": "epi", "point": None,
-                    "titre": f"{miss} personne(s) sans casque", "texte": "Détecté par l'analyse IA de la dernière photo.",
+                    "titre": f"EPI manquant : {quoi}", "texte": "Détecté par l'analyse de la dernière image. À vérifier sur place.",
                     "conseil": "Arrêter le travail concerné et équiper les personnes.", "lieu": s["nom"],
                     "date": c["a"], "source": "Analyse IA"})
     for nm in DB.near_misses(site_id):
@@ -556,7 +646,7 @@ def add_device(site_id: str, body: NewDevice):
 
 # ------------------------------------------------------------------ Routes : vision (caméras et constats)
 @app.post("/api/sites/{site_id}/vision/ppe")
-async def vision_ppe(site_id: str, file: UploadFile | None = File(None)):
+async def vision_ppe(site_id: str, file: UploadFile | None = File(None), source: str | None = None):
     """Casques sur une photo. L'image est analysée en mémoire puis effacée : seuls les comptages sont gardés."""
     from PIL import Image
 
@@ -567,21 +657,21 @@ async def vision_ppe(site_id: str, file: UploadFile | None = File(None)):
     del raw
     img.thumbnail((1400, 1400))
     try:
-        dets = ppe.detect(img)
+        dets, ms = ppe.timed_detect(img)
     except ImportError:
         raise HTTPException(503, "Module vision non installé : pip install -r requirements-vision.txt") from None
     except Exception as err:
         raise HTTPException(503, f"Analyse indisponible ({type(err).__name__}) : "
                                  "connexion requise au premier lancement") from None
     s = ppe.summary(dets)
-    DB.add_constat(site_id, s["avec_casque"] + s["sans_casque"], s["avec_casque"], s["sans_casque"],
-                   "photo envoyée" if file else "photo de démonstration")
+    DB.add_constat(site_id, s["personnes"], s["avec_casque"], s["sans_casque"],
+                   source or ("photo envoyée" if file else "photo de démonstration"), s["avec_gilet"], s["sans_gilet"], ms)
     buf = io.BytesIO()
     ppe.annotate(img, dets).save(buf, "JPEG", quality=85)
     img.close()
     return s | {"image": "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode(),
-                "image_conservee": False,
-                "detections": [{"label": d.label, "conf": round(d.conf, 2), "missing": d.missing} for d in dets]}
+                "image_conservee": False, "temps_ms": ms, "modele": ppe.model_name(),
+                "detections": [{"label": d.label, "kind": d.kind, "conf": round(d.conf, 2), "missing": d.missing} for d in dets]}
 
 
 @app.get("/api/sites/{site_id}/constats")
@@ -618,6 +708,10 @@ def report_data(site_id):
         "briefings": {"jours": len(jours_brief), "aujourdhui": today() in jours_brief, "total": len(briefs)},
         "temps_hse": {"minutes_par_plan": MINUTES_HSE_PAR_PLAN, "plans": len(jours_brief | ({today()} if DB.validation(site_id) else set())),
                       "hypothese": True},
+        "constats": {"verifies": len(verifs := DB.verifications(site_id)),
+                     "fausses_alertes": sum(v["verdict"] == "fausse_alerte" for v in verifs.values()),
+                     "confirmes": sum(v["verdict"] in ("confirme", "corrige") for v in verifs.values())},
+        "quiz": DB.quiz_stats(site_id),
         "historique": [{"jour": j, "mesures": hist.get(j, 0), "briefing": j in jours_brief} for j in jours],
         "journal": DB.journal(site_id, 30),
         "scores": scores,

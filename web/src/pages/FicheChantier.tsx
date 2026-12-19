@@ -15,8 +15,10 @@ const REGIONS = [["casablanca", "Casablanca"], ["bouskoura", "Bouskoura"], ["rab
 const EMPTY: FicheInput = {
   nom: "", ville: "Casablanca", region: "casablanca", adresse: "", nb_etages: 4, effectif: 30, nb_sous_traitants: 2,
   phases: ["gros_oeuvre"], echafaudages: true, tremies: true, profondeur_fouille: 0, travaux_electriques: true,
-  travail_nuit: false, nb_engins: 1, quasi_accidents_7j: 0, taux_non_conformite: 10,
+  travail_nuit: false, saison_ete: false, nouveaux_ouvriers: 0, type_chantier: "immeuble", nb_engins: 1, quasi_accidents_7j: 0,
+  taux_non_conformite: 10,
 };
+const TYPES = [["immeuble", "Immeuble"], ["villa", "Villa"], ["route", "Route"], ["parking", "Parking / sous-sol"]];
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return <label className="block text-sm font-semibold text-slate-700">{label}{children}{hint && <span className="mt-1 block text-xs font-normal text-slate-400">{hint}</span>}</label>;
@@ -86,6 +88,7 @@ export default function FicheChantier() {
               <Field label="Nom"><input required minLength={2} className="mt-1.5 w-full" value={f.nom} onChange={(e) => set("nom", e.target.value)} placeholder="Résidence Al Amal" /></Field>
               <Field label="Adresse"><input className="mt-1.5 w-full" value={f.adresse} onChange={(e) => set("adresse", e.target.value)} placeholder="Hay Hassani" /></Field>
               <Field label="Ville"><input className="mt-1.5 w-full" value={f.ville} onChange={(e) => set("ville", e.target.value)} /></Field>
+              <Field label="Type de chantier"><select className="mt-1.5 w-full" value={f.type_chantier} onChange={(e) => set("type_chantier", e.target.value)}>{TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
               <Field label="Région météo" hint="Pour la chaleur et le vent du jour"><select className="mt-1.5 w-full" value={f.region} onChange={(e) => set("region", e.target.value)}>{REGIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
             </div>
           </Card>
@@ -111,6 +114,7 @@ export default function FicheChantier() {
               <Toggle v={f.tremies} on={(b) => set("tremies", b)} label="Trémies (trous dans les dalles)" />
               <Toggle v={f.travaux_electriques} on={(b) => set("travaux_electriques", b)} label="Travaux électriques" />
               <Toggle v={f.travail_nuit} on={(b) => set("travail_nuit", b)} label="Travail de nuit" />
+              <Toggle v={f.saison_ete} on={(b) => set("saison_ete", b)} label="Travail en été" />
             </div>
           </Card>
         </div>
@@ -119,6 +123,7 @@ export default function FicheChantier() {
             <div className="grid gap-4 md:grid-cols-2">
               <Field label="Ouvriers sur le chantier"><Num v={f.effectif} on={(n) => set("effectif", n)} min={1} max={2000} /></Field>
               <Field label="Sous-traitants"><Num v={f.nb_sous_traitants} on={(n) => set("nb_sous_traitants", n)} max={50} /></Field>
+              <Field label="Nouveaux ouvriers cette semaine" hint="Accueil sécurité et EPI dès le premier jour"><Num v={f.nouveaux_ouvriers} on={(n) => set("nouveaux_ouvriers", n)} max={500} /></Field>
             </div>
           </Card>
           <Card title="L'historique récent" subtitle="Ce qui fait monter la probabilité dans le modèle">
@@ -130,7 +135,7 @@ export default function FicheChantier() {
           <div className="card p-5">
             <div className="flex items-start gap-3">
               <Sparkles size={20} className="mt-0.5 text-brand-500" />
-              <p className="text-sm text-slate-600">SafeAI garde les mesures qui s'appliquent à ces travaux, ajoute la météo du jour et ce que voient les caméras, puis classe : <b>urgent et peu coûteux d'abord</b>. Les mesures obligatoires restent toujours dans le plan.</p>
+              <p className="text-sm text-slate-600"><b>Si le chantier a ceci, alors ces mesures</b> : les règles (sans IA) gardent les mesures qui s'appliquent, chacune avec son origine. Le modèle aide seulement à classer : urgent et peu coûteux d'abord, protection collective avant l'EPI. Les mesures obligatoires restent toujours dans le plan.</p>
             </div>
             {err && <div className="mt-3 rounded-lg bg-red-50 p-2.5 text-sm text-red-700">{err}</div>}
             {msg && <div className="mt-3 rounded-lg bg-emerald-50 p-2.5 text-sm text-emerald-800">{msg}</div>}

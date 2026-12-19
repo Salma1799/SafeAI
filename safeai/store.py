@@ -10,6 +10,8 @@ Tables
 - presque_accidents: registre des presque-accidents, du signalement au traitement
 - briefings        : briefings du matin envoyés, par équipe
 - constats_ia      : résultats des analyses d'images (comptages seulement, image effacée)
+- verifications   : le chef confirme un constat ou le marque comme fausse détection
+- quiz            : réponses aux questions de vérification du briefing (par équipe, sans nom)
 - alertes_lues     : alertes marquées comme lues
 - chantiers        : chantiers créés depuis la fiche chantier
 - journal          : journal d'audit (qui a fait quoi, quand)
@@ -34,6 +36,9 @@ CREATE TABLE IF NOT EXISTS presque_accidents (id INTEGER PRIMARY KEY AUTOINCREME
 CREATE TABLE IF NOT EXISTS briefings (site TEXT, jour TEXT, equipe TEXT, canal TEXT, a TEXT);
 CREATE TABLE IF NOT EXISTS constats_ia (id INTEGER PRIMARY KEY AUTOINCREMENT, site TEXT, a TEXT, personnes INTEGER,
     avec_casque INTEGER, sans_casque INTEGER, source TEXT);
+CREATE TABLE IF NOT EXISTS verifications (site TEXT, point INTEGER, verdict TEXT, par TEXT, a TEXT,
+    PRIMARY KEY (site, point));
+CREATE TABLE IF NOT EXISTS quiz (site TEXT, jour TEXT, equipe TEXT, code TEXT, juste INTEGER, a TEXT);
 CREATE TABLE IF NOT EXISTS alertes_lues (id TEXT PRIMARY KEY, a TEXT);
 CREATE TABLE IF NOT EXISTS chantiers (id TEXT PRIMARY KEY, data TEXT, cree_le TEXT);
 CREATE TABLE IF NOT EXISTS journal (id INTEGER PRIMARY KEY AUTOINCREMENT, a TEXT, site TEXT, acteur TEXT,
@@ -61,6 +66,11 @@ class Store:
         self.lock = threading.Lock()
         with self.lock:
             self.db.executescript(SCHEMA)
+            for col in ("sans_gilet INTEGER DEFAULT 0", "avec_gilet INTEGER DEFAULT 0", "ms INTEGER"):
+                try:  # base créée par une version précédente
+                    self.db.execute(f"ALTER TABLE constats_ia ADD COLUMN {col}")
+                except sqlite3.OperationalError:
+                    pass
             self.db.commit()
         self._seed()
 
@@ -159,10 +169,25 @@ class Store:
             return self._all("SELECT * FROM briefings WHERE site=? AND jour=? ORDER BY a DESC", (site, jour))
         return self._all("SELECT * FROM briefings WHERE site=? ORDER BY a DESC", (site,))
 
-    def add_constat(self, site, personnes, avec, sans, source):
-        self._x("INSERT INTO constats_ia (site, a, personnes, avec_casque, sans_casque, source) VALUES (?,?,?,?,?,?)",
-                (site, now(), personnes, avec, sans, source))
-        self.log(site, "Analyse IA", "image_analysee", f"{sans} sans casque sur {personnes} · image effacée")
+    def add_constat(self, site, personnes, avec, sans, source, avec_gilet=0, sans_gilet=0, ms=None):
+        self._x("""INSERT INTO constats_ia (site, a, personnes, avec_casque, sans_casque, source, avec_gilet, sans_gilet, ms)
+            VALUES (?,?,?,?,?,?,?,?,?)""", (site, now(), personnes, avec, sans, source, avec_gilet, sans_gilet, ms))
+        self.log(site, "Analyse IA", "image_analysee",
+                 f"{sans} sans casque, {sans_gilet} sans gilet sur {personnes} · image effacée")
+
+    def verify(self, site, point, verdict, par="Chef de chantier"):
+        self._x("INSERT OR REPLACE INTO verifications VALUES (?,?,?,?,?)", (site, point, verdict, par, now()))
+        self.log(site, par, f"constat_{verdict}", f"point n°{point}")
+
+    def verifications(self, site):
+        return {r["point"]: r for r in self._all("SELECT * FROM verifications WHERE site=?", (site,))}
+
+    def add_quiz(self, site, equipe, code, juste):
+        self._x("INSERT INTO quiz VALUES (?,?,?,?,?,?)", (site, today(), equipe, code, int(juste), now()))
+
+    def quiz_stats(self, site, jour=None):
+        rows = self._all("SELECT juste FROM quiz WHERE site=? AND jour=?", (site, jour or today()))
+        return {"reponses": len(rows), "justes": sum(r["juste"] for r in rows)}
 
     def constats(self, site, limit=20):
         return self._all("SELECT * FROM constats_ia WHERE site=? ORDER BY id DESC LIMIT ?", (site, limit))

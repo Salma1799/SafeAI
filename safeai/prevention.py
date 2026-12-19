@@ -69,6 +69,9 @@ class Site:
     profondeur_fouille: float = 0.0
     travaux_electriques: bool = True
     travail_nuit: bool = False
+    saison_ete: bool = False
+    nouveaux_ouvriers: int = 0
+    type_chantier: str = "immeuble"  # immeuble, villa, route, parking
     temp_max: float = 32.0
     vent_max: float = 25.0
     nb_engins: int = 2
@@ -91,6 +94,8 @@ class Mesure:
     aggravant: Callable[[Site], bool] = field(default=lambda s: False)
     equipes: tuple = ("tous",)
     reference: str = REF_BTP
+    type: str = "organisation"  # collectif, organisation ou epi (pyramide de prévention)
+    origine: str = ""  # la caractéristique du chantier qui déclenche la mesure
 
 
 def _grue(s):
@@ -183,13 +188,14 @@ CATALOGUE = [
     M("G1", "Blessure à la tête et aux pieds", "Contrôler casque, chaussures et gilet à l'entrée (caméra SafeAI)",
       "general", 3, 1, True, "Chef de chantier", lambda s: True,
       lambda s: s.effectif >= 50 or s.casques_manquants > 0, ("tous",), REF_LOI),
-    M("G2", "Méconnaissance des risques", "Accueil sécurité de chaque nouvel arrivant et sous-traitant",
-      "general", 2, 1, True, "Responsable HSE", lambda s: True, lambda s: s.nb_sous_traitants >= 3,
+    M("G2", "Méconnaissance des risques", "Accueil sécurité et EPI fournis dès le premier jour à chaque nouvel arrivant",
+      "general", 2, 1, True, "Responsable HSE", lambda s: True,
+      lambda s: s.nb_sous_traitants >= 3 or s.nouveaux_ouvriers > 0,
       ("tous",), REF_LOI),
     M("G3", "Co-activité", "Plan de prévention commun et réunion avec les sous-traitants",
       "general", 3, 1, False, "Responsable HSE", lambda s: s.nb_sous_traitants >= 2,
       lambda s: s.nb_sous_traitants >= 4, ("tous",), REF_ISO),
-    M("G4", "Méconnaissance des risques", "Briefing sécurité de 5 minutes en Darija chaque matin",
+    M("G4", "Méconnaissance des risques", "Briefing sécurité de 5 minutes chaque matin, avec une question de vérification",
       "general", 2, 1, False, "Chef de chantier", lambda s: True, equipes=("tous",), reference=REF_ISO),
     M("G5", "Répétition des incidents", "Analyser les presque-accidents de la semaine et partager les causes",
       "general", 3, 1, False, "Responsable HSE", lambda s: s.quasi_accidents_7j >= 1,
@@ -211,8 +217,8 @@ CATALOGUE = [
       equipes=("coffreurs", "terrassiers")),
     # --- Environnement et énergie
     M("C1", "Coup de chaleur", "Eau, ombre et pauses ; travaux lourds tôt le matin",
-      "general", 3, 1, False, "Chef de chantier", lambda s: True, lambda s: s.temp_max >= 32,
-      ("tous",), REF_LOI),
+      "general", 3, 1, False, "Chef de chantier", lambda s: s.saison_ete or s.temp_max >= 30,
+      lambda s: s.temp_max >= 32, ("tous",), REF_LOI),
     M("C2", "Électrisation", "Armoire de chantier avec différentiel et câbles protégés",
       "general", 4, 2, True, "Électricien habilité", lambda s: s.travaux_electriques,
       equipes=("electriciens",), reference=REF_LOI),
@@ -225,8 +231,32 @@ CATALOGUE = [
       "general", 3, 1, True, "Chef de chantier", lambda s: s.travail_nuit, equipes=("tous",), reference=REF_LOI),
 ]
 del M
+
+# Pyramide de prévention : d'abord la protection collective, ensuite l'organisation, en dernier l'EPI.
+TYPES = {"collectif": "Protection collective", "organisation": "Organisation", "epi": "Équipement individuel (EPI)"}
+_TYPE = {
+    "collectif": "H1 H2 H5 H6 L1 L6 O1 B1 B2 F1 F2 F3 E1 S2 S3 C2 C3",
+    "epi": "H4 G1 A2 N1",
+}
+# « Si le chantier a ceci, alors ces mesures » : l'origine affichée à côté de chaque mesure.
+_ORIGINE = {
+    "Trémies dans les dalles": "H1", "Travail en hauteur (R+1 et plus)": "H2 H4 H5 H6 O1",
+    "Échafaudages": "H3 H9", "Une grue": "L1 L2 L3 L4 L5 L6 L8", "Gros œuvre (coffrage, ferraillage)": "B1 B2 A2",
+    "Fouilles ou tranchées": "F1 F2 F3 F4 F5 F6", "Des engins": "E1 E2 E3", "Électricité provisoire": "C2 C4 S2",
+    "Travail en été ou chaleur": "C1", "Plusieurs sous-traitants": "G3", "Nouveaux ouvriers": "G2",
+    "Tous les chantiers": "G1 G4 S1 S3", "Presque-accidents récents": "G5", "Écarts au dernier audit": "G6",
+    "Travail de nuit": "C3 N1",
+}
+for _t, _codes in _TYPE.items():
+    for _c in _codes.split():
+        next(m for m in CATALOGUE if m.code == _c).type = _t
+for _o, _codes in _ORIGINE.items():
+    for _c in _codes.split():
+        next(m for m in CATALOGUE if m.code == _c).origine = _o
+TYPE_ORDRE = {"collectif": 0, "organisation": 1, "epi": 2}
 CODES = {m.code: m for m in CATALOGUE}
 assert len(CODES) == len(CATALOGUE), "codes de mesure en double"
+assert all(m.origine for m in CATALOGUE), "chaque mesure doit avoir son origine"
 
 
 def applicables(site: Site) -> list[Mesure]:
@@ -279,6 +309,9 @@ def build_plan(site: Site, zone_scores: dict | None = None, constats: dict | Non
             "Code": m.code,
             "Équipes": ",".join(m.equipes),
             "Référence": m.reference,
+            "Type": TYPES[m.type],
+            "Origine": m.origine,
+            "_type": TYPE_ORDRE[m.type],
             "Constat": {2: "Danger constaté", 1: "À surveiller"}.get(vu, ""),
             "_q": quadrant,
             "_vu": vu,
@@ -287,7 +320,7 @@ def build_plan(site: Site, zone_scores: dict | None = None, constats: dict | Non
     plan = pd.DataFrame(rows)
     if plan.empty:
         return plan
-    plan = plan.sort_values(["_q", "_vu", "Criticité", "_cout"], ascending=[True, False, False, True]).reset_index(drop=True)
+    plan = plan.sort_values(["_q", "_vu", "Criticité", "_type", "_cout"], ascending=[True, False, False, True, True]).reset_index(drop=True)
     plan.index = plan.index + 1
     return plan
 
@@ -309,7 +342,7 @@ def plan_du_jour(plan: pd.DataFrame, n: int = MESURES_DU_JOUR) -> list[str]:
 
 
 def briefing(site: Site, plan: pd.DataFrame, n: int = MESURES_DU_JOUR) -> str:
-    """Texte court du briefing du matin, en français (la version Darija est dans safeai.darija)."""
+    """Texte court du briefing du matin, en français (la version orale par équipe est dans safeai.briefing)."""
     codes = plan_du_jour(plan, n)
     today = plan.set_index("Code").loc[codes] if codes else plan.head(0)
     lignes = [f"Briefing sécurité — {site.nom}", "", "Aujourd'hui, on fait d'abord :"]

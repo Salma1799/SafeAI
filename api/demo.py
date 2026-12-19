@@ -37,7 +37,7 @@ SITES = {
         "fiche": Site(nom="Résidence Al Amal", region="casablanca", nb_etages=5, effectif=45, nb_sous_traitants=3,
                       phases=("gros_oeuvre", "levage_grue"), echafaudages=True, tremies=True,
                       travaux_electriques=True, temp_max=34, vent_max=30, nb_engins=2, quasi_accidents_7j=2,
-                      taux_non_conformite=12),
+                      taux_non_conformite=12, saison_ete=True, nouveaux_ouvriers=4),
         "building": {"x": 0, "y": 0, "w": 30, "d": 16, "floors": 6, "built": 5},
         "crane": {"x": 38, "y": 8, "h": 32, "jib": 34, "angle": 200},
         "zones": [
@@ -98,7 +98,7 @@ SITES = {
         "fiche": Site(nom="Parking Anfa", region="casablanca", nb_etages=1, effectif=28, nb_sous_traitants=2,
                       phases=("fouilles",), echafaudages=False, tremies=False, profondeur_fouille=6.0,
                       travaux_electriques=True, temp_max=33, vent_max=22, nb_engins=5, quasi_accidents_7j=1,
-                      taux_non_conformite=18),
+                      taux_non_conformite=18, saison_ete=True, type_chantier="parking"),
         "building": {"x": 0, "y": 0, "w": 34, "d": 22, "floors": 1, "built": 1, "pit": 6},
         "crane": None,
         "zones": [

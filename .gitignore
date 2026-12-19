@@ -11,3 +11,4 @@ data/*.db
 data/*.db-journal
 .ruff_cache/
 .pytest_cache/
+data/vision_test/

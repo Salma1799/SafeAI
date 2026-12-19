@@ -9,7 +9,10 @@ Principe : quand une règle compte, elle est **appliquée par le code** et **vé
 | **Pas de mesure hors sujet** : une mesure n'est proposée que si elle s'applique au chantier | `Mesure.applicable` dans `prevention.CATALOGUE` | `tests/test_prevention.py::test_mesures_selon_le_chantier` |
 | **Une absence de détection ne veut pas dire « sûr »** : message explicite sous chaque analyse d'image | `web/src/pages/Vision.tsx`, `labo/safeai_ui.py` | revue de code |
 | **Images traitées en local puis effacées** : la détection tourne sur le PC, l'image n'est ni envoyée ni enregistrée, seuls les comptages sont gardés | `ppe.detect`, `api.main.vision_ppe` (`image_conservee: false`), `store.constats_ia` | `tests/test_api.py::test_sante_et_referentiel` |
-| **Le briefing ne dépend jamais du LLM** : phrases fixes relues ; LLM local optionnel, nourri seulement par les règles du référentiel (RAG), réponse rejetée si inexploitable | `darija.ameliorer_avec_llm`, `darija.contexte_rag` | `tests/test_darija.py::test_llm_absent_ne_bloque_pas` |
+| **Le briefing ne dépend jamais de l'IA générative** : phrases fixes relues ; IA locale optionnelle, nourrie seulement par les mesures validées, réponse rejetée si inexploitable ; alertes urgentes toujours en texte fixe | `briefing.ameliorer_avec_llm`, `briefing.contexte_regles` | `tests/test_briefing.py::test_llm_absent_ne_bloque_pas` |
+| **Le détecteur signale, il ne certifie pas** : le chef valide chaque constat, les fausses détections sont comptées | `POST …/points/{n}/verify`, `store.verifications` | `tests/test_api.py::test_constats_valides_par_le_chef_et_checklist` |
+| **Jamais une probabilité d'accident affichée** : la prédiction rend des types de risques classés et leurs facteurs | `risques.classer` | `tests/test_api.py::test_risques_classes_sans_probabilite` |
+| **Test « enlevez le modèle »** : modèle comparé à une base simple sur des chantiers jamais vus ; si pas mieux, on garde la base | `model_eval.evaluer` | `tests/test_api.py::test_test_du_modele_chantiers_jamais_vus` |
 | **Pas de coupable dans les presque-accidents** : pas de champ nom d'ouvrier, on note la cause et l'action | `store.presque_accidents` | revue de code |
 | **Cloud désactivé par défaut** pour la détection de garde-corps | `vision.run_model` (`SAFEAI_ALLOW_CLOUD`) | `test_vision.py` |
 | **Mesure honnête du modèle** : validation sur des chantiers jamais vus, comparaison avec un modèle simple | `risk_engine.run_analysis`, `make_splits` | onglet 🧪 Modèle |
@@ -22,5 +25,4 @@ Principe : quand une règle compte, elle est **appliquée par le code** et **vé
 - **Modèle de casques public.** `keremberke/yolov8n-hard-hat-detection` annonce un mAP@0.5 de 0.836 sur son propre jeu de validation. Il n'a pas été évalué sur des chantiers marocains (lumière, angles, casques locaux).
 - **Coûts indicatifs.** Les ordres de grandeur (< 2 000 MAD, 2 000 – 20 000 MAD, > 20 000 MAD) sont des estimations à valider avec un préventeur et les fournisseurs.
 - **Catalogue à valider.** Les 41 mesures reprennent des pratiques courantes de prévention BTP ; la mention « obligatoire » doit être confirmée par un préventeur au regard du Code du travail (loi 65-99) et des textes applicables au BTP.
-- **Darija à relire.** Les consignes sont écrites en lettres latines et arabes ; elles doivent être relues par un locuteur natif sur le chantier pilote.
 - **Licence.** Ultralytics YOLO est sous AGPL-3.0 : un déploiement commercial hébergé demande de vérifier la conformité de licence.

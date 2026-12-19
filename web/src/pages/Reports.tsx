@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, Download, FileCheck2, Languages, ShieldCheck, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Clock, Download, FileCheck2, Megaphone, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, PageHeader, Skeleton, StatCard } from "../components/ui";
@@ -7,7 +7,7 @@ import { fmtDate } from "../lib/status";
 import { useApp } from "../lib/store";
 
 const ACTION: Record<string, string> = {
-  mesure_faite: "Mesure faite", mesure_rouverte: "Mesure rouverte", plan_valide: "Plan du jour validé", validation_annulee: "Validation annulée",
+  mesure_faite: "Mesure faite", constat_confirme: "Constat confirmé", constat_fausse_alerte: "Fausse détection", constat_corrige: "Constat corrigé", mesure_rouverte: "Mesure rouverte", plan_valide: "Plan du jour validé", validation_annulee: "Validation annulée",
   presque_accident_signale: "Presque-accident signalé", presque_accident_analyse: "Presque-accident en analyse", presque_accident_traite: "Presque-accident traité",
   briefing_envoye: "Briefing envoyé", image_analysee: "Image analysée", chantier_cree: "Chantier créé",
   fiche_modifiee: "Fiche modifiée", appareil_ajoute: "Appareil ajouté",
@@ -23,7 +23,8 @@ export default function Reports() {
   const evidence = [
     { ok: !!plan.valide, t: "Plan de prévention du jour validé par le responsable HSE" },
     { ok: plan.faites_du_jour > 0, t: `Mesures du jour réalisées et tracées (${plan.faites_du_jour}/${plan.du_jour})` },
-    { ok: b.jours > 0, t: `Briefings sécurité en Darija tenus (${b.jours} jours sur 14)` },
+    { ok: b.jours > 0, t: `Briefings du matin tenus (${b.jours} jours sur 14), ${r.quiz.justes}/${r.quiz.reponses} questions de vérification justes aujourd'hui` },
+    { ok: r.constats.verifies > 0, t: `Constats vérifiés par le chef (${r.constats.verifies}, dont ${r.constats.fausses_alertes} fausses détections)` },
     { ok: pa.traites > 0, t: `Presque-accidents analysés et traités (${pa.traites}/${pa.total})` },
     { ok: true, t: "Aucune image conservée, pas d'identification des personnes" },
   ];
@@ -37,7 +38,7 @@ export default function Reports() {
           pct={pr.constatees ? (100 * pr.corrigees) / pr.constatees : 0} sub="dangers constatés puis traités" />
         <StatCard label="Presque-accidents traités" value={pa.traites} unit={`/ ${pa.total}`} icon={<TriangleAlert size={19} />} tone="#d92d20"
           pct={pa.total ? (100 * pa.traites) / pa.total : 0} sub={pa.delai_moyen_h != null ? `délai moyen ${pa.delai_moyen_h} h` : "aucun traité"} />
-        <StatCard label="Briefings en Darija" value={b.jours} unit="jours" icon={<Languages size={19} />} tone="#2f528a" sub={b.aujourdhui ? "fait aujourd'hui" : "pas encore aujourd'hui"} />
+        <StatCard label="Briefings du matin" value={b.jours} unit="jours" icon={<Megaphone size={19} />} tone="#2f528a" sub={b.aujourdhui ? "fait aujourd'hui" : "pas encore aujourd'hui"} />
         <StatCard label="Temps HSE gagné" value={`≈ ${Math.round((t.plans * t.minutes_par_plan) / 60 * 10) / 10}`} unit="h" icon={<Clock size={19} />} tone="#c98a00"
           sub={`hypothèse : ${t.minutes_par_plan} min par plan, mesurée pendant le pilote`} />
       </div>

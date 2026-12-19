@@ -1,12 +1,12 @@
 import clsx from "clsx";
-import { AlertTriangle, ArrowRight, Camera, CheckCircle2, ClipboardCheck, CloudSun, Languages, MapPin, ShieldCheck, Volume2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Camera, CheckCircle2, ClipboardCheck, CloudSun, MapPin, Megaphone, ShieldCheck, Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Card, LevelBadge, Skeleton } from "../components/ui";
-import { api, type Briefing, type Plan, type Weather } from "../lib/api";
-import { COST_CLS, JOURS, ZONE_LABEL, ago, riskLevel } from "../lib/status";
+import { api, type Briefing, type Plan, type Risques, type Weather } from "../lib/api";
+import { COST_CLS, JOURS, ago } from "../lib/status";
 import { useApp } from "../lib/store";
-import { speakDarija } from "../lib/voice";
+import { speak } from "../lib/voice";
 
 function Kpi({ value, label, tone, icon, to }: { value: React.ReactNode; label: string; tone: string; icon: React.ReactNode; to: string }) {
   return (
@@ -25,7 +25,8 @@ export default function Dashboard() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [brief, setBrief] = useState<Briefing | null>(null);
   const [w, setW] = useState<Weather | null>(null);
-  const load = () => Promise.all([api.plan(siteId).then(setPlan), api.briefing(siteId).then(setBrief)]);
+  const [rq, setRq] = useState<Risques | null>(null);
+  const load = () => Promise.all([api.plan(siteId).then(setPlan), api.briefing(siteId).then(setBrief), api.risques(siteId).then(setRq)]);
   useEffect(() => {
     setPlan(null);
     load().catch(() => undefined);
@@ -69,7 +70,7 @@ export default function Dashboard() {
         <Kpi to="/constats" value={toCheck} label="constats à vérifier" tone="#1b1f2a" icon={<Camera size={19} />} />
         <Kpi to={exposed ? `/point/${exposed.n}` : "/jumeau"} value={exposed ? (exposed.floor ? `R+${exposed.floor}` : "Sol") : topZone ? `${Math.round(topZone.score!)}` : "—"}
           label={exposed ? "zone la plus exposée" : `risque max · ${topZone?.nom ?? ""}`} tone="#c98a00" icon={<MapPin size={19} />} />
-        <Kpi to="/briefing" value={briefSent ? <CheckCircle2 size={34} /> : "—"} label={briefSent ? "briefing envoyé en Darija" : "briefing Darija à envoyer"} tone={briefSent ? "#2f528a" : "#9aa4b4"} icon={<Languages size={19} />} />
+        <Kpi to="/briefing" value={briefSent ? <CheckCircle2 size={34} /> : "—"} label={briefSent ? "briefing du matin fait" : "briefing du matin à faire"} tone={briefSent ? "#2f528a" : "#9aa4b4"} icon={<Megaphone size={19} />} />
       </div>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.45fr_1fr]">
@@ -92,6 +93,7 @@ export default function Dashboard() {
                         <span className={clsx("mr-2 inline-block h-2 w-2 rounded-full", r.quadrant === 0 ? "bg-brand-500" : "bg-site-500")} />
                         {r.mesure}
                         {r.constat && <span className="chip ml-2 bg-red-50 px-1.5 text-[0.68rem] text-red-700">{r.constat}</span>}
+                        <span className="mt-0.5 block text-[0.75rem] font-normal text-slate-400">{r.type} · parce que : {r.origine.toLowerCase()}</span>
                       </td>
                       <td className="py-2.5 pr-3 text-slate-600">{r.risque}</td>
                       <td className="py-2.5"><span className={clsx("chip", COST_CLS[r.cout])}>{r.cout}</span></td>
@@ -129,13 +131,13 @@ export default function Dashboard() {
 
           <section className="rounded-2xl bg-night-700 p-5 text-white shadow-card">
             <div className="flex items-center justify-between">
-              <div className="text-[0.72rem] font-bold uppercase tracking-[0.14em] text-night-200">Briefing du matin · Darija</div>
-              {brief && <button onClick={() => speakDarija(brief.arabe.split("\n"))} className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20" aria-label="Écouter"><Volume2 size={16} /></button>}
+              <div className="text-[0.72rem] font-bold uppercase tracking-[0.14em] text-night-200">Briefing du matin</div>
+              {brief && <button onClick={() => speak(brief.texte.split("\n"))} className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20" aria-label="Écouter"><Volume2 size={16} /></button>}
             </div>
             {!brief ? <Skeleton className="mt-3 h-16 bg-white/10" /> : (
               <>
-                <p className="mt-2 text-[0.95rem] leading-relaxed">« {brief.consignes.slice(0, 3).map((c) => c.latin).join(" ")} »</p>
-                <p dir="rtl" lang="ar" className="mt-2 text-right font-[Tahoma] text-[0.95rem] leading-relaxed text-night-100">{brief.consignes[0]?.arabe}</p>
+                <p className="mt-2 text-[0.95rem] leading-relaxed">« {brief.consignes.slice(0, 2).map((c) => c.texte).join(" ")} »</p>
+                <p className="mt-2 text-sm text-night-200">Question de vérification : {brief.consignes[0]?.verification.question}</p>
                 <Link to="/briefing" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-site-300 hover:underline">Briefing par équipe<ArrowRight size={14} /></Link>
               </>
             )}
@@ -144,18 +146,20 @@ export default function Dashboard() {
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
-        <Card title="Risque du jour par zone" subtitle="Modèle entraîné sur des chantiers passés · météo et engins du jour">
-          <div className="space-y-3">
-            {site.zones.filter((z) => z.score != null).map((z) => {
-              const r = riskLevel(z.score);
-              return (
-                <div key={z.id}>
-                  <div className="flex justify-between text-sm"><span className="text-slate-700">{ZONE_LABEL[z.id] ?? z.nom}</span><span className="font-semibold" style={{ color: r.color }}>{Math.round(z.score!)}/100 · {r.label}</span></div>
-                  <div className="mt-1.5 h-2 rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${z.score}%`, background: r.color }} /></div>
-                </div>
-              );
-            })}
-          </div>
+        <Card title="Risques les plus probables" subtitle="Classés pour ce chantier, avec ce qui explique le classement · jamais une probabilité d'accident">
+          {!rq ? <Skeleton className="h-40" /> : (
+            <ol className="space-y-2.5">
+              {rq.classement.slice(0, 4).map((r) => (
+                <li key={r.id} className="flex gap-3">
+                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${r.rang === 1 ? "bg-brand-500 text-white" : r.rang <= 3 ? "bg-site-100 text-site-700" : "bg-slate-100 text-slate-500"}`}>{r.rang}</span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-slate-800">{r.risque}</div>
+                    <div className="truncate text-xs text-slate-500" title={r.facteurs.join(" · ")}>{r.facteurs[0]}</div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
         </Card>
         <Card title="Points de contrôle" subtitle={`${points.length} points suivis · caméras, drone, chef`}>
           <div className="grid grid-cols-2 gap-3 text-sm">
@@ -164,7 +168,7 @@ export default function Dashboard() {
             <div className="rounded-xl bg-amber-50 p-3"><ClipboardCheck size={16} className="text-amber-600" /><b className="mt-1 block text-xl text-amber-800">{site.counts.attention}</b>à surveiller</div>
             <div className="rounded-xl bg-violet-50 p-3"><Camera size={16} className="text-violet-600" /><b className="mt-1 block text-xl text-violet-800">{site.counts.a_verifier}</b>à vérifier</div>
           </div>
-          <Link to="/jumeau" className="mt-3 inline-block text-sm font-semibold text-brand-600 hover:underline">Ouvrir le jumeau 3D</Link>
+          <Link to="/jumeau" className="mt-3 inline-block text-sm font-semibold text-brand-600 hover:underline">Ouvrir la vue 3D</Link>
         </Card>
         <Card title="Alertes urgentes" actions={<Link to="/alertes" className="text-sm font-semibold text-brand-600 hover:underline">Toutes</Link>}>
           <ul className="space-y-2.5">
@@ -182,6 +186,10 @@ export default function Dashboard() {
             )}
           </ul>
         </Card>
+      </div>
+      <div className="mt-5 rounded-2xl border border-brand-100 bg-brand-50/50 px-5 py-3 text-sm text-slate-700">
+        <b className="text-brand-700">Ce que SafeAI ne fait pas :</b> il ne remplace ni les garde-corps, ni le responsable HSE, ni le bureau de contrôle.
+        Il ne commande aucun engin, n'autorise aucun accès et ne sert jamais à sanctionner un ouvrier. L'IA propose et alerte ; le chef de chantier décide.
       </div>
     </div>
   );

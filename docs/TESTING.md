@@ -13,16 +13,28 @@ Les tests utilisent une base SQLite en mémoire et une météo d'exemple : ils n
 | Fichier | Ce qui est vérifié |
 |---|---|
 | `tests/test_prevention.py` | Tri « urgent et peu coûteux d'abord » ; mesures selon le chantier ; **chantier de démo : 32 mesures possibles, 6 du jour** ; obligatoire très grave toujours urgent ; danger constaté en tête ; briefing toujours dans le plan du jour |
-| `tests/test_darija.py` | Chaque mesure a sa consigne en Darija (latin + arabe) ; briefing par équipe ; le LLM absent ou injoignable ne bloque rien |
-| `tests/test_api.py` | Connexion, chantier, plan et cases à cocher, **validation HSE**, briefing et envoi, **presque-accident du signalement au traitement**, création d'un chantier depuis la fiche, rapport et PDF, santé et référentiel, alertes, appareils |
-| `tests/test_ppe_pdf.py` | Lecture des détections YOLO, taux de conformité, casque manquant → mesure EPI urgente, PDF |
+| `tests/test_briefing.py` | Chaque mesure a sa consigne et sa question de vérification ; briefing par équipe ; l'IA générative absente ou injoignable ne bloque rien |
+| `tests/test_api.py` | Connexion, chantier, plan et cases à cocher, **validation HSE**, briefing et envoi, **presque-accident du signalement au traitement**, création d'un chantier depuis la fiche, **risques classés sans probabilité**, **test du modèle**, **constats validés par le chef et checklist**, origine et type des mesures, rapport et PDF, santé et référentiel |
+| `tests/test_ppe_pdf.py` | Lecture des détections YOLO (personnes, casques, gilets), taux de conformité, casque manquant → mesure EPI urgente, PDF |
 | `tests/test_vision.py` | Lecture d'image, extraction d'une image de vidéo, cloud désactivé par défaut |
 
-## Parcours de démo (2 minutes)
+## Tester le modèle de vision
 
-1. **Fiche chantier** : montrer la fiche de la Résidence Al Amal (R+5, grue, 45 ouvriers).
-2. **Plan de prévention** : 41 → **32 → 6**. Valider le plan du jour en tant que responsable HSE.
-3. **Caméras et constats** : « Analyser les casques » sur la photo de démo ; l'image est effacée, la mesure casque reste en tête.
-4. **Briefing Darija** : choisir l'équipe « Grutier et élingueurs », écouter, envoyer sur WhatsApp.
-5. **Presque-accidents** : traiter celui de la trémie (cause, action, « Marquer traité »).
-6. **Rapports** : protections corrigées, presque-accidents traités, journal d'audit, PDF.
+```
+pip install -r requirements-vision.txt
+python scripts/test_vision.py                 # photo de démo
+python scripts/test_vision.py mes_photos/     # vos photos de chantier
+```
+
+Le premier lancement télécharge les poids depuis Hugging Face (Internet une fois, par exemple dans Codespaces). Comparez les détections avec ce que vous voyez, et notez les erreurs (photo floue, casque mal détecté).
+
+## Script de démo pour le jury (90 secondes)
+
+| Temps | Ce qu'on fait | Ce que le jury doit voir |
+|---|---|---|
+| 0–20 s | **Fiche chantier** → « Nouveau chantier » : R+5, une grue, une tranchée (fouilles), été | Le plan apparaît avec l'origine de chaque mesure |
+| 20–45 s | **Plan de prévention** | Les mesures classées : collectif, organisation, EPI ; 32 → 6 ; valider le plan |
+| 45–65 s | **Caméras et constats** → Webcam : un membre enlève son casque | La détection apparaît, l'alerte arrive au chef, qui valide le constat |
+| 65–90 s | **Briefing du matin** | Les consignes du jour et une question de vérification |
+
+Ouvrir aussi **Test du modèle** si le jury demande « votre modèle est vraiment entraîné ? ».

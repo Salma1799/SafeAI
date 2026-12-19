@@ -9,9 +9,20 @@ def test_parse_garde_les_casques_et_les_tetes_nues():
     names = {0: "Hardhat", 1: "NO-Hardhat", 2: "Person"}
     rows = [(0, 0.9, (0, 0, 10, 10)), (1, 0.8, (20, 0, 30, 10)), (2, 0.9, (0, 0, 50, 50)), (1, 0.1, (5, 5, 6, 6))]
     dets = ppe.parse(names, rows)
-    assert [d.missing for d in dets] == [False, True]
+    assert [(d.kind, d.missing) for d in dets] == [("casque", False), ("sans_casque", True), ("personne", False)]
     s = ppe.summary(dets)
-    assert s == {"avec_casque": 1, "sans_casque": 1, "taux_conformite": 0.5}
+    assert (s["avec_casque"], s["sans_casque"], s["taux_conformite"]) == (1, 1, 0.5)
+    assert s["personnes"] == 2
+
+
+def test_parse_personnes_casques_et_gilets():
+    """Le modèle par défaut détecte aussi les gilets et les ouvriers (classes du dépôt construction-ppe-yolov8)."""
+    names = {0: "Worker", 1: "Hard_hat", 2: "No-Helmet", 3: "Vest", 4: "No-Vest", 5: "Glove"}
+    rows = [(0, .9, (0, 0, 9, 9)), (0, .9, (10, 0, 19, 9)), (1, .8, (0, 0, 3, 3)), (2, .7, (10, 0, 13, 3)),
+            (3, .8, (0, 4, 9, 9)), (4, .6, (10, 4, 19, 9)), (5, .9, (0, 0, 1, 1))]
+    s = ppe.summary(ppe.parse(names, rows))
+    assert s == {"avec_casque": 1, "sans_casque": 1, "avec_gilet": 1, "sans_gilet": 1, "personnes": 2,
+                 "taux_conformite": 0.5}
 
 
 def test_annotate_garde_la_taille():
