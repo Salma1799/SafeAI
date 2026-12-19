@@ -17,11 +17,14 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import risk_engine as R
+import weather as W
 from prevention import CATALOGUE, QUADRANTS, Site, briefing, build_plan
 from train_model import REGIONS, ZONES, generate_data
 
 ASSETS = Path(__file__).parent / "assets"
 LOGO = ASSETS / "logo.png"
+LOGO_LIGHT = ASSETS / "logo_light.png"
+SIDEBAR = "#0B1F3A"
 DEMO_IMG = ASSETS / "demo_chantier.png"
 NAVY, RED, YELLOW, BLUE, INK, MUTED = "#0B3A6E", "#E30613", "#FFC222", "#2457D6", "#1B1F2A", "#6B7385"
 ZONE_LABELS = {"gros_oeuvre": "Gros œuvre", "levage_grue": "Levage (grue)", "fouilles": "Fouilles",
@@ -36,11 +39,55 @@ FACTOR_LABELS = {
 
 CSS = f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 html, body, [class*="css"], .stApp {{ font-family: 'Inter', 'Segoe UI', sans-serif; }}
 .stApp {{ background: #F6F7FA; }}
 header[data-testid="stHeader"] {{ background: transparent; height: 0; }}
-section[data-testid="stSidebar"], div[data-testid="collapsedControl"] {{ display: none; }}
+h1, h2, h3, h4, .dtitle, .ph-title, .bignum {{ font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; }}
+/* Barre latérale sombre, menu groupé (inspiré de Smart AgriTwin) */
+section[data-testid="stSidebar"] {{ background: {SIDEBAR}; border-right: 0; }}
+section[data-testid="stSidebar"] * {{ color: #C9D3E3; }}
+[data-testid="stSidebarNav"] a {{ border-radius: 8px; margin: 1px 6px; }}
+[data-testid="stSidebarNav"] a:hover {{ background: rgba(255,255,255,.06); }}
+[data-testid="stSidebarNav"] a[aria-current="page"] {{ background: rgba(227,6,19,.16); }}
+[data-testid="stSidebarNav"] a[aria-current="page"] span {{ color: white !important; font-weight: 600; }}
+[data-testid="stNavSectionHeader"], [data-testid="stSidebarNav"] header {{ color: #7F8CA3 !important;
+  text-transform: uppercase; font-size: 11px !important; letter-spacing: .08em; font-weight: 700; }}
+[data-testid="stSidebarNav"] [data-testid="stIconMaterial"] {{ color: #9FB0C8; }}
+section[data-testid="stSidebar"] .stButton button {{ background: transparent; border: 1px solid rgba(255,255,255,.18); }}
+section[data-testid="stSidebar"] .stButton button:hover {{ border-color: {RED}; background: rgba(227,6,19,.12); }}
+.sb-user {{ border-top: 1px solid rgba(255,255,255,.08); padding-top: 12px; margin-top: 8px; font-size: 12.5px; }}
+.sb-user b {{ color: white; display:block; font-size: 13.5px; }}
+.sb-pill {{ display:inline-block; background: rgba(255,194,34,.15); color: {YELLOW} !important; border-radius: 4px;
+  padding: 0 6px; font-size: 10.5px; font-weight: 700; margin-left: 4px; }}
+/* En-tête de page */
+.ph {{ display:flex; align-items:flex-end; justify-content:space-between; gap: 12px; margin: 4px 0 14px 0; }}
+.ph-title {{ font-size: 1.7rem; font-weight: 800; color: {INK}; line-height: 1.15; }}
+.ph-sub {{ color:{MUTED}; font-size: 0.95rem; margin-top: 2px; }}
+/* Cartes à icône et barre (inspiré des cartes AgriTwin) */
+.kcard {{ background:white; border:1px solid #E4E8EF; border-radius: 14px; padding: 14px 16px;
+  box-shadow: 0 1px 2px rgba(27,31,42,.04), 0 1px 3px rgba(27,31,42,.05); height: 100%; }}
+.kcard .k-top {{ display:flex; align-items:center; justify-content:space-between; }}
+.kcard .k-lbl {{ color:{MUTED}; font-size: 13px; font-weight: 600; }}
+.kcard .k-ico {{ width: 34px; height: 34px; border-radius: 10px; display:flex; align-items:center; justify-content:center;
+  font-size: 17px; }}
+.kcard .k-val {{ font-family: 'Plus Jakarta Sans', sans-serif; font-size: 30px; font-weight: 700; color:{INK}; margin-top: 6px; }}
+.kcard .k-val small {{ font-size: 15px; color:{MUTED}; font-weight: 500; margin-left: 3px; }}
+.kcard .k-sub {{ color:{MUTED}; font-size: 12.5px; margin-top: 2px; }}
+.kbar {{ height: 6px; background: #EEF1F5; border-radius: 6px; margin-top: 10px; overflow: hidden; }}
+.kbar > div {{ height: 100%; border-radius: 6px; }}
+/* Alertes */
+.alert {{ display:flex; gap: 12px; background:white; border:1px solid #E4E8EF; border-radius: 12px; padding: 12px 14px;
+  margin-bottom: 8px; }}
+.alert .a-ico {{ width: 38px; height: 38px; min-width: 38px; border-radius: 10px; display:flex; align-items:center;
+  justify-content:center; font-size: 18px; }}
+.alert .a-t {{ font-weight: 600; color:{INK}; }}
+.alert .a-c {{ color:#3F4656; font-size: 0.92rem; }}
+.alert .a-s {{ color:{MUTED}; font-size: 0.78rem; margin-top: 2px; }}
+.lvl {{ font-size: 10.5px; font-weight: 700; border-radius: 4px; padding: 0 6px; margin-left: 6px; }}
+.lvl.critique {{ background:#FDECEC; color:{RED}; }} .lvl.attention {{ background:#FFF4D6; color:#9A6B00; }}
+.lvl.info {{ background:#EAF1FD; color:{BLUE}; }}
+.todo li {{ margin-bottom: 6px; }}
 .block-container {{ padding-top: 1.4rem; padding-bottom: 2rem; max-width: 1280px; }}
 h1, h2, h3, h4, h5 {{ color: {INK}; letter-spacing: -0.01em; }}
 .dhead {{ display:flex; align-items:center; gap:14px; flex-wrap: wrap; }}
@@ -126,6 +173,31 @@ def hbar(labels, values, color, suffix=""):
     return fig
 
 
+def page_header(title_txt, sub=""):
+    st.markdown(f'<div class="ph"><div><div class="ph-title">{title_txt}</div>'
+                f'<div class="ph-sub">{sub}</div></div></div>', unsafe_allow_html=True)
+
+
+def kcard(label, value, unit="", sub="", icon="📊", tint=BLUE, pct=None):
+    """Carte à icône colorée et barre de progression (style des cartes Smart AgriTwin)."""
+    bar = ""
+    if pct is not None:
+        bar = f'<div class="kbar"><div style="width:{max(0, min(100, pct)):.0f}%; background:{tint}"></div></div>'
+    st.markdown(
+        f'<div class="kcard"><div class="k-top"><span class="k-lbl">{label}</span>'
+        f'<span class="k-ico" style="background:{tint}1F; color:{tint}">{icon}</span></div>'
+        f'<div class="k-val">{value}<small>{unit}</small></div><div class="k-sub">{sub}</div>{bar}</div>',
+        unsafe_allow_html=True)
+
+
+def sidebar_extras():
+    u = st.session_state.get("user", {})
+    with st.sidebar:
+        st.markdown(f'<div class="sb-user"><b>{html.escape(u.get("entreprise", "Mon entreprise BTP"))}</b>'
+                    f'{html.escape(u.get("nom", "Responsable HSE"))} · <span class="sb-pill">Prototype</span></div>',
+                    unsafe_allow_html=True)
+
+
 # ----------------------------------------------------------- Modèle de référence
 @st.cache_resource(show_spinner="Préparation du modèle de risque…")
 def reference_model():
@@ -150,8 +222,131 @@ def zone_scores(site: Site):
     return {z: float(v) for z, v in zip(site.phases, s)}
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def site_weather(city):
+    return W.today(city)
+
+
+def current_plan():
+    """Chantier courant (ou chantier d'exemple), scores par zone et plan."""
+    site = st.session_state.get("site") or Site(nom="Résidence Al Amal", phases=("gros_oeuvre", "levage_grue"),
+                                                 nb_etages=5, effectif=45, temp_max=34, vent_max=30, quasi_accidents_7j=2,
+                                                 taux_non_conformite=12,
+                                                 casques_manquants=st.session_state.get("ppe_missing", 0))
+    scores = zone_scores(site)
+    return site, scores, build_plan(site, scores)
+
+
+ALERT_ICONS = {"EPI": "⛑️", "Météo": "🌦️", "Mesure du jour": "📋", "Chantier": "🏗️", "Modèle": "📈"}
+LVL_TINT = {"critique": RED, "attention": "#C98A00", "info": BLUE}
+
+
+def all_alerts():
+    site, scores, plan = current_plan()
+    out = []
+    miss = st.session_state.get("ppe_missing", 0)
+    if miss:
+        out.append(("critique", "EPI", f"{miss} personne(s) sans casque",
+                    "Arrêter le travail concerné et équiper les personnes avant de reprendre.", "Caméra · page Caméras"))
+    for lvl, t, c in W.alerts(site_weather(site.region)):
+        out.append((lvl, "Météo", t, c, f"Open-Meteo · {site.region.capitalize()}"))
+    for z, sc in scores.items():
+        if sc >= 85:
+            out.append(("critique", "Chantier", f"Risque élevé · {ZONE_LABELS[z]} ({sc:.0f}/100)",
+                        "Renforcer la supervision de cette zone aujourd'hui.", f"Modèle · {site.nom}"))
+    done = st.session_state.get("done", set())
+    for _, r in plan[(plan["_q"] == 0) & (~plan["Code"].isin(done))].iterrows():
+        out.append(("attention", "Mesure du jour", r["Mesure"], f"{r['Risque']} · responsable : {r['Responsable']}",
+                    f"Plan · {site.nom}"))
+    _, prep, res = reference_model()
+    d = prep["d"].assign(p=res["oof"]).groupby(prep["group"])["p"].mean().sort_values(ascending=False).head(3)
+    for ch, p in d.items():
+        out.append(("info", "Modèle", f"Chantier {ch} à surveiller", f"Risque prédit {p * 100:.1f} %, parmi les plus élevés.",
+                    "Tableau de bord HSE"))
+    return out
+
+
+def alert_html(a):
+    lvl, typ, t, c, src = a
+    tint = LVL_TINT[lvl]
+    return (f'<div class="alert"><div class="a-ico" style="background:{tint}1A">{ALERT_ICONS.get(typ, "⚠️")}</div>'
+            f'<div><div class="a-t">{html.escape(t)}<span class="lvl {lvl}">{lvl.capitalize()}</span></div>'
+            f'<div class="a-c">{html.escape(c)}</div><div class="a-s">{typ} · {html.escape(src)}</div></div></div>')
+
+
+# ------------------------------------------------------------------- Aujourd'hui
+JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
+        "décembre"]
+
+
+def today_page():
+    from datetime import date
+    import site_pages as SP
+    d = date.today()
+    site, scores, plan = current_plan()
+    SP.bell(all_alerts())
+    page_header("Bonjour 👋", f"{JOURS[d.weekday()].capitalize()} {d.day} {MOIS[d.month - 1]} {d.year} · "
+                f"chantier {html.escape(site.nom)}, {site.region.capitalize()}")
+    if "site" not in st.session_state:
+        st.info("Exemple affiché. Remplissez la fiche dans **Mon chantier** pour votre propre chantier.")
+    w = site_weather(site.region)
+    today = plan[plan["_q"] == 0]
+    done = st.session_state.get("done", set())
+    n_today_done = int(today["Code"].isin(done).sum())
+    c = st.columns(4)
+    with c[0]:
+        if w:
+            kcard("Météo du jour", f"{w['temp_max']:.0f}", "°C", f"{w['label']} · rafales {w['rafales']:.0f} km/h",
+                  w["icon"], "#C98A00")
+        else:
+            kcard("Météo du jour", "—", "", "Open-Meteo indisponible hors connexion", "🌤️", "#C98A00")
+    with c[1]:
+        top = max(scores.items(), key=lambda kv: kv[1])
+        kcard("Zone la plus exposée", f"{top[1]:.0f}", "/100", ZONE_LABELS[top[0]], "🏗️", RED, top[1])
+    with c[2]:
+        kcard("Mesures du jour faites", n_today_done, f"/ {len(today)}", "urgentes et peu coûteuses", "✅", BLUE,
+              100 * n_today_done / max(1, len(today)))
+    with c[3]:
+        n_crit = sum(a[0] == "critique" for a in all_alerts())
+        kcard("Alertes critiques", n_crit, "", "voir la page Alertes", "🚨", RED)
+    st.write("")
+    left, right = st.columns([1.2, 1])
+    with left, st.container(border=True):
+        title("À faire aujourd'hui", "Les mesures urgentes et peu coûteuses, dans l'ordre")
+        items = "".join(f"<li>{'✅ <s>' if r['Code'] in done else ''}{html.escape(r['Mesure'])}"
+                        f"{'</s>' if r['Code'] in done else ''} <small style='color:{MUTED}'>· {html.escape(r['Responsable'])}"
+                        "</small></li>" for _, r in today.iterrows())
+        st.markdown(f"<ol class='todo'>{items}</ol>", unsafe_allow_html=True)
+        st.caption("Plan complet, suivi des mesures et PDF : page Mon chantier.")
+    with right:
+        SP.site_plan_card(scores)
+    with st.container(border=True):
+        title("Dernières alertes", "Caméra, météo, modèle et plan")
+        for a in sorted(all_alerts(), key=lambda a: ["critique", "attention", "info"].index(a[0]))[:4]:
+            st.markdown(alert_html(a), unsafe_allow_html=True)
+
+
+def alerts_page():
+    import site_pages as SP
+    alerts = sorted(all_alerts(), key=lambda a: ["critique", "attention", "info"].index(a[0]))
+    SP.bell(alerts)
+    page_header("Alertes", "Ce qui demande une action, du plus grave au moins grave")
+    choix = st.segmented_control("Filtrer", ["Toutes", "Critiques", "EPI", "Météo", "Mesures du jour", "Chantiers"],
+                                 default="Toutes", label_visibility="collapsed")
+    keep = {"Toutes": lambda a: True, "Critiques": lambda a: a[0] == "critique", "EPI": lambda a: a[1] == "EPI",
+            "Météo": lambda a: a[1] == "Météo", "Mesures du jour": lambda a: a[1] == "Mesure du jour",
+            "Chantiers": lambda a: a[1] in ("Chantier", "Modèle")}[choix or "Toutes"]
+    shown = [a for a in alerts if keep(a)]
+    if not shown:
+        st.success("Aucune alerte dans cette catégorie.")
+    for a in shown:
+        st.markdown(alert_html(a), unsafe_allow_html=True)
+
+
 # ------------------------------------------------------------------- Accueil
 def home():
+    page_header("À propos de SafeAI", "Pourquoi SafeAI, et comment il aide le chef de chantier et le responsable HSE")
     st.markdown(
         '<div class="hero"><h2>Le bon plan de sécurité, pour chaque chantier</h2>'
         "<p>SafeAI analyse votre chantier, identifie ses risques et vous donne le plan de prévention "
@@ -171,15 +366,15 @@ def home():
     st.markdown("#### Comment SafeAI aide")
     c = st.columns(3)
     cards = [("Voir", "Caméras, drone et photos du chef : SafeAI repère les casques manquants et les zones à risque.",
-              "📷 Vision"),
+              "Caméras"),
              ("Prédire", "Un modèle entraîné sur des chantiers passés estime le risque de chaque zone selon la météo, "
-              "les engins et l'organisation.", "📊 Tableau de bord HSE"),
+              "les engins et l'organisation.", "Tableau de bord HSE"),
              ("Agir", "Un plan classé par urgence et par coût, un PDF à signer et un briefing à partager à l'équipe.",
-              "🏗️ Mon chantier")]
+              "Mon chantier")]
     for col, (h, p, tab) in zip(c, cards):
         with col, st.container(border=True):
             st.markdown(f'<span class="step">{h}</span><br>{p}<div class="psub" style="margin-top:8px">'
-                        f"Onglet {tab}</div>", unsafe_allow_html=True)
+                        f"Page {tab}</div>", unsafe_allow_html=True)
     st.caption("Prototype de hackathon : les données d'exemple sont simulées. SafeAI propose, le responsable HSE décide.")
 
 
@@ -198,8 +393,9 @@ def _site_form():
         st_ = c3.number_input("Sous-traitants", 0, 30, 3)
         engins = c4.number_input("Engins en circulation", 0, 30, 2)
         c1, c2, c3, c4 = st.columns(4)
-        temp = c1.slider("Température max (°C)", 5, 48, 34)
-        vent = c2.slider("Vent max (km/h)", 0, 90, 30)
+        w = site_weather(st.session_state.get("site_region", "casablanca"))
+        temp = c1.slider("Température max (°C)", 5, 48, int(round(w["temp_max"])) if w else 34)
+        vent = c2.slider("Vent max (km/h)", 0, 90, int(round(w["rafales"])) if w else 30)
         quasi = c3.number_input("Presque-accidents (7 j)", 0, 50, 2)
         nc = c4.slider("Non-conformités (%)", 0, 60, 12)
         c1, c2, c3, c4, c5 = st.columns(5)
@@ -208,6 +404,10 @@ def _site_form():
         elec = c3.checkbox("Électricité provisoire", True)
         nuit = c4.checkbox("Travail de nuit", False)
         prof = c5.number_input("Fouilles (m)", 0.0, 20.0, 0.0, step=0.5)
+        if w:
+            st.markdown(f"<div class='psub'>{w['icon']} Météo du jour (Open-Meteo) : {w['label'].lower()}, "
+                        f"{w['temp_max']:.0f} °C, rafales {w['rafales']:.0f} km/h. Les curseurs sont préremplis.</div>",
+                        unsafe_allow_html=True)
         casques = st.session_state.get("ppe_missing", 0)
         if casques:
             st.markdown(f"<div class='psub'>📷 La caméra a signalé <b>{casques} personne(s) sans casque</b> : "
@@ -217,6 +417,7 @@ def _site_form():
         st.session_state["site"] = Site(nom, region, int(etages), int(effectif), int(st_), tuple(phases), echaf,
                                         tremies, float(prof), elec, nuit, float(temp), float(vent), int(engins),
                                         int(quasi), float(nc), int(casques))
+        st.session_state["site_region"] = region
         st.session_state.pop("done", None)
     return st.session_state.get("site")
 
@@ -254,6 +455,8 @@ def _matrix(plan):
 
 
 def mon_chantier():
+    page_header("Mon chantier", "Remplissez la fiche : SafeAI estime le risque de chaque zone et classe les mesures, "
+                "urgentes et peu coûteuses d'abord")
     site = _site_form()
     if site is None:
         st.info("Remplissez la fiche puis cliquez sur « Générer le plan de prévention ».")
@@ -331,10 +534,11 @@ def mon_chantier():
 
 # --------------------------------------------------------- Tableau de bord HSE
 def dashboard():
+    page_header("Tableau de bord HSE", "Tous vos chantiers : où regarder en premier, et pourquoi")
     custom = st.session_state.get("result") is not None and st.session_state.get("prep") is not None
     if custom:
         prep, res = st.session_state["prep"], st.session_state["result"]
-        src = "votre dataset (onglet 🧪 Modèle)"
+        src = "votre dataset (page Modèle)"
     else:
         _, prep, res = reference_model()
         src = "jeu de 60 chantiers d'exemple (simulé)"
@@ -359,7 +563,7 @@ def dashboard():
             nom, n_done, n_tot, t_done, t_tot = status
             big_number(f"Plan · {nom}", n_done, f"/ {n_tot}", f"mesures faites · {t_done}/{t_tot} du jour", "blue")
         else:
-            big_number("Plan du jour", "—", "", "générez-le dans 🏗️ Mon chantier", "blue")
+            big_number("Plan du jour", "—", "", "générez-le dans Mon chantier", "blue")
 
     left, right = st.columns([1.5, 1])
     with left, st.container(border=True):
@@ -386,6 +590,16 @@ def dashboard():
 
 
 # ------------------------------------------------------------------ Vision EPI
+def vision_page():
+    from vision import vision_tab
+    page_header("Caméras", "Ce que voient les caméras, le drone et les photos du chef de chantier")
+    v1, v2 = st.tabs(["⛑️ Casques (YOLOv8)", "🪜 Garde-corps d'échafaudage (Roboflow)"])
+    with v1:
+        ppe_section()
+    with v2:
+        vision_tab(st)
+
+
 def ppe_section():
     import ppe
     from PIL import Image
@@ -424,6 +638,6 @@ def ppe_section():
             big_number("Conformité casque", rate, "" if s["taux_conformite"] is None else "%", "sur cette image")
         st.image(ppe.annotate(img, dets), use_container_width=True)
         if s["sans_casque"]:
-            st.warning("Le plan de 🏗️ Mon chantier tiendra compte des casques manquants : régénérez-le.")
+            st.warning("Le plan de Mon chantier tiendra compte des casques manquants : régénérez-le.")
         st.caption("Résultat indicatif d'un modèle public (mAP@0.5 = 0.836 annoncé par son auteur), "
                    "pas encore évalué sur des chantiers marocains. Le chef de chantier vérifie toujours.")

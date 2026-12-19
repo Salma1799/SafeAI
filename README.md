@@ -28,13 +28,32 @@ Projet réalisé lors du **Hackathon AI for Impact (Lenovo × Enactus Morocco)**
 
 ## 🖥️ Aperçu
 
-| Mon chantier : plan classé et matrice criticité × coût | Tableau de bord HSE |
+La structure reprend celle de **Smart AgriTwin** : connexion en deux parties, barre latérale sombre avec un menu en trois groupes (**Pilotage · Surveillance · Gestion**), page « Bonjour » du jour, alertes filtrables avec cloche et lecture à voix haute, page des appareils avec clé affichée une seule fois, plan du site coloré par niveau de risque.
+
+| Connexion | Aujourd'hui |
+|---|---|
+| ![Connexion](images/connexion.png) | ![Aujourd'hui](images/aujourdhui.png) |
+
+| Alertes | Appareils |
+|---|---|
+| ![Alertes](images/alertes.png) | ![Appareils](images/appareils.png) |
+
+| Mon chantier | Tableau de bord HSE |
 |---|---|
 | ![Mon chantier](images/mon_chantier.png) | ![Tableau de bord](images/dashboard.png) |
 
-| Accueil | Suivi du plan et briefing du matin |
-|---|---|
-| ![Accueil](images/accueil.png) | ![Briefing](images/briefing.png) |
+### Pages
+
+| Groupe | Page | Ce qu'on y fait |
+|---|---|---|
+| Pilotage | **Aujourd'hui** | Météo du chantier (Open-Meteo), zone la plus exposée, mesures du jour, plan du site, dernières alertes |
+| Pilotage | **Mon chantier** | Fiche du chantier → plan classé urgent et peu coûteux d'abord, matrice, suivi, PDF, briefing WhatsApp |
+| Surveillance | **Alertes** | Toutes les alertes (EPI, météo, mesures du jour, chantiers), filtres, cloche 🔔 et lecture à voix haute |
+| Surveillance | **Caméras** | Casques (YOLOv8) et garde-corps d'échafaudage (Roboflow) |
+| Surveillance | **Appareils** | Caméras, drone, téléphones : statut en ligne, ajout avec clé à usage unique |
+| Surveillance | **Tableau de bord HSE** | Chantiers prioritaires, risque par zone, facteurs de risque |
+| Gestion | **Modèle (expert)** | Import de données, mesure honnête du modèle, nouveaux chantiers |
+| Gestion | **À propos** | Le problème, les chiffres sourcés, comment SafeAI aide |
 
 ## 🧱 Stack
 
@@ -60,7 +79,11 @@ Détails : [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [IA responsable](docs/RESP
 
 ## 🚀 Lancer SafeAI
 
-**Le plus simple : GitHub Codespaces.** Ouvrez le dépôt dans un Codespace : les dépendances s'installent et l'appli s'ouvre sur le port 8501.
+**Le plus simple : GitHub Codespaces.**
+1. Bouton vert **Code** → onglet **Codespaces** → **Create codespace on main**.
+2. Attendez « Installation terminée » dans le terminal : l'appli démarre toute seule (sinon : `bash scripts/start.sh`).
+3. Ouvrez le port **8501** (fenêtre *Open in Browser*, ou onglet **PORTS** → globe).
+4. Connectez-vous avec **demo@safeai.ma** / **safeai-2026**.
 
 **En local** (Python 3.10 ou plus) :
 
@@ -90,7 +113,11 @@ docker run -p 8501:8501 safeai
 
 | Fichier | Rôle |
 |---|---|
-| `plateforme.py` | Point d'entrée Streamlit |
+| `plateforme.py` | Point d'entrée : connexion et menu en trois groupes |
+| `site_pages.py` | Connexion, appareils, plan du chantier, cloche et voix |
+| `weather.py` | Météo du jour (Open-Meteo) et alertes météo |
+| `expert.py` | Espace expert (données, mesure du modèle) |
+| `scripts/start.sh` | Lancement en une commande |
 | `safeai_ui.py` | Écrans métier, charte graphique, graphiques |
 | `prevention.py` | Catalogue des mesures, priorisation urgence × coût, briefing |
 | `risk_engine.py` | Préparation des données, LightGBM, validation par chantier |
