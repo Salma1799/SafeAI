@@ -44,7 +44,7 @@ html, body, [class*="css"], .stApp {{ font-family: 'Inter', 'Segoe UI', sans-ser
 .stApp {{ background: #F6F7FA; }}
 header[data-testid="stHeader"] {{ background: transparent; height: 0; }}
 h1, h2, h3, h4, .dtitle, .ph-title, .bignum {{ font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; }}
-/* Barre latérale sombre, menu groupé (inspiré de Smart AgriTwin) */
+/* Barre latérale sombre, menu groupé */
 section[data-testid="stSidebar"] {{ background: {SIDEBAR}; border-right: 0; }}
 section[data-testid="stSidebar"] * {{ color: #C9D3E3; }}
 [data-testid="stSidebarNav"] a {{ border-radius: 8px; margin: 1px 6px; }}
@@ -64,7 +64,7 @@ section[data-testid="stSidebar"] .stButton button:hover {{ border-color: {RED}; 
 .ph {{ display:flex; align-items:flex-end; justify-content:space-between; gap: 12px; margin: 4px 0 14px 0; }}
 .ph-title {{ font-size: 1.7rem; font-weight: 800; color: {INK}; line-height: 1.15; }}
 .ph-sub {{ color:{MUTED}; font-size: 0.95rem; margin-top: 2px; }}
-/* Cartes à icône et barre (inspiré des cartes AgriTwin) */
+/* Cartes à icône et barre */
 .kcard {{ background:white; border:1px solid #E4E8EF; border-radius: 14px; padding: 14px 16px;
   box-shadow: 0 1px 2px rgba(27,31,42,.04), 0 1px 3px rgba(27,31,42,.05); height: 100%; }}
 .kcard .k-top {{ display:flex; align-items:center; justify-content:space-between; }}
@@ -179,7 +179,7 @@ def page_header(title_txt, sub=""):
 
 
 def kcard(label, value, unit="", sub="", icon="📊", tint=BLUE, pct=None):
-    """Carte à icône colorée et barre de progression (style des cartes Smart AgriTwin)."""
+    """Carte à icône colorée et barre de progression."""
     bar = ""
     if pct is not None:
         bar = f'<div class="kbar"><div style="width:{max(0, min(100, pct)):.0f}%; background:{tint}"></div></div>'

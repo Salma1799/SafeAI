@@ -1,11 +1,10 @@
 """
-SafeAI : pages inspirées de la structure de Smart AgriTwin.
+SafeAI : pages de l'application.
 
 - Connexion en deux parties (illustration + formulaire, compte de démonstration).
 - Page Appareils : caméras, drone et capteurs du chantier, statut en ligne, ajout d'un appareil
-  avec une clé affichée une seule fois (comme la page Capteurs d'AgriTwin).
-- Plan du chantier : zones colorées par niveau de risque et emplacement des appareils
-  (comme la carte des palmiers d'AgriTwin).
+  avec une clé affichée une seule fois.
+- Plan du chantier : zones colorées par niveau de risque et emplacement des appareils.
 - Cloche d'alertes en haut à droite, avec lecture à voix haute des alertes critiques.
 """
 import base64
