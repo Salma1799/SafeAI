@@ -1,6 +1,6 @@
 """
 SafeAI : plateforme d'analyse et de prévention des risques chantier.
-Lancer :  streamlit run plateforme.py
+Lancer :  python -m streamlit run plateforme.py
 """
 import numpy as np
 import pandas as pd
@@ -45,17 +45,8 @@ def csv_bytes(df):
     return df.to_csv(index=False).encode("utf-8-sig")
 
 
-# ----------------------------------------------------------------- Sidebar
-st.sidebar.caption("Le bon plan de sécurité, pour chaque chantier")
-st.sidebar.markdown(
-    "**Parcours**\n\n1. 🏗️ Remplis la fiche de ton chantier\n2. Lis le plan : urgent et peu coûteux d'abord\n"
-    "3. Lis le briefing à l'équipe\n4. 📊 Suis tes chantiers\n5. 🧪 Améliore le modèle avec tes données"
-)
-st.sidebar.divider()
-st.sidebar.markdown("**Seuils des profils (onglet expert, score 0-100)**")
-T_HAUT = st.sidebar.slider("HAUT si score ≥", 50, 99, 90)
-T_MOYEN = st.sidebar.slider("MODÉRÉ si score ≥", 10, T_HAUT - 1, min(70, T_HAUT - 1))
-
+# ----------------------------------------------------------------- Mise en page
+UI.header()
 main = st.tabs(["🏠 Accueil", "🏗️ Mon chantier", "📊 Tableau de bord HSE", "📷 Vision", "🧪 Modèle (expert)"])
 with main[0]:
     UI.home()
@@ -63,9 +54,19 @@ with main[1]:
     UI.mon_chantier()
 with main[2]:
     UI.dashboard()
+with main[3]:
+    v1, v2 = st.tabs(["⛑️ Casques (YOLOv8)", "🪜 Garde-corps d'échafaudage (Roboflow)"])
+    with v1:
+        UI.ppe_section()
+    with v2:
+        vision_tab(st)
 with main[4]:
     st.caption("Pour l'équipe technique : importer des données de chantiers, mesurer honnêtement la qualité "
                "des prévisions et améliorer le modèle.")
+    with st.expander("Seuils des profils de risque (score 0-100)"):
+        s1, s2 = st.columns(2)
+        T_HAUT = s1.slider("HAUT si score ≥", 50, 99, 90)
+        T_MOYEN = s2.slider("MODÉRÉ si score ≥", 10, T_HAUT - 1, min(70, T_HAUT - 1))
     tabs = st.tabs(["1️⃣ Données", "2️⃣ Mesurer les prévisions", "3️⃣ Chantiers et prévention",
                     "4️⃣ Nouveaux chantiers", "ℹ️ Méthode"])
 
@@ -389,8 +390,3 @@ with tabs[4]:
 - Les données de personnes (localisation, identité) exigent consentement et cadre de confidentialité.
 """
     )
-
-
-# ======================================================================== 6. Vision
-with main[3]:
-    vision_tab(st)

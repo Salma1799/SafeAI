@@ -47,6 +47,7 @@ class Site:
     nb_engins: int = 2
     quasi_accidents_7j: int = 1
     taux_non_conformite: float = 10.0  # en %
+    casques_manquants: int = 0  # détectés par la caméra (onglet Vision)
 
 
 @dataclass
@@ -114,7 +115,7 @@ CATALOGUE = [
     # --- EPI et organisation
     Mesure("G1", "Blessure à la tête et aux pieds", "Contrôler casque, chaussures et gilet à l'entrée (caméra SafeAI)",
            "general", 3, 1, True, "Chef de chantier",
-           lambda s: True, lambda s: s.effectif >= 50),
+           lambda s: True, lambda s: s.effectif >= 50 or s.casques_manquants > 0),
     Mesure("G2", "Méconnaissance des risques", "Accueil sécurité de chaque nouvel arrivant et sous-traitant",
            "general", 2, 1, True, "Responsable HSE",
            lambda s: True, lambda s: s.nb_sous_traitants >= 3),
@@ -156,6 +157,8 @@ def build_plan(site: Site, zone_scores: dict | None = None) -> pd.DataFrame:
             continue
         proba = 2
         if m.aggravant(site):
+            proba += 1
+        if m.code == "G1" and site.casques_manquants > 0:
             proba += 1
         if zone_scores.get(m.zone, 0) >= 70 or (m.zone == "general" and max(zone_scores.values(), default=0) >= 85):
             proba += 1

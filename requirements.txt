@@ -1,9 +1,9 @@
-streamlit
+streamlit>=1.40
 lightgbm
 scikit-learn
 pandas
 numpy
 joblib
 openpyxl
-
-Pillow
+plotly>=5.20
+reportlab>=4.0

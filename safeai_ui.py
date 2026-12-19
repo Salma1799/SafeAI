@@ -1,61 +1,129 @@
-"""SafeAI : écrans métier (accueil, mon chantier, tableau de bord HSE) et charte graphique."""
-import html
-from pathlib import Path
+"""
+SafeAI : écrans métier et charte graphique.
 
-import altair as alt
+Design inspiré du dashboard TaxiFlow (tuiles à gros chiffres, graphiques Plotly
+sobres, en-tête avec pastille) et des projets open source de sécurité chantier
+(détection d'EPI YOLOv8, alertes partagées à l'équipe).
+"""
+import base64
+import html
+import io
+from pathlib import Path
+from urllib.parse import quote
 
 import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
 import risk_engine as R
-from prevention import QUADRANTS, Site, briefing, build_plan
+from prevention import CATALOGUE, QUADRANTS, Site, briefing, build_plan
 from train_model import REGIONS, ZONES, generate_data
 
 ASSETS = Path(__file__).parent / "assets"
 LOGO = ASSETS / "logo.png"
-NAVY, RED, YELLOW, BLUE = "#0B3A6E", "#E30613", "#FFC222", "#2457D6"
-ZONE_LABELS = {"gros_oeuvre": "Gros œuvre", "levage_grue": "Levage (grue)", "fouilles": "Fouilles", "general": "Tout le chantier"}
-QUAD_COLORS = ["#FDECEC", "#FFF4D6", "#EEF3FB", "#F3F4F6"]
-QUAD_BORDERS = [RED, YELLOW, BLUE, "#9AA3B2"]
+DEMO_IMG = ASSETS / "demo_chantier.png"
+NAVY, RED, YELLOW, BLUE, INK, MUTED = "#0B3A6E", "#E30613", "#FFC222", "#2457D6", "#1B1F2A", "#6B7385"
+ZONE_LABELS = {"gros_oeuvre": "Gros œuvre", "levage_grue": "Levage (grue)", "fouilles": "Fouilles",
+               "general": "Tout le chantier"}
+QUAD_STYLE = [("#FDECEC", RED), ("#FFF6DD", YELLOW), ("#EEF3FB", BLUE), ("#F4F5F7", "#9AA3B2")]
+FACTOR_LABELS = {
+    "heures_poste": "Heures de poste cumulées", "nb_engins": "Engins en circulation",
+    "nb_quasi_accidents_7j": "Presque-accidents (7 j)", "taux_non_conformite_paq": "Non-conformités",
+    "temp_c": "Température", "vent_kmh": "Vent", "nb_sous_traitants": "Sous-traitants",
+    "heure": "Heure de la journée", "zone": "Zone", "region": "Ville",
+}
 
 CSS = f"""
 <style>
-.block-container {{padding-top: 3.2rem; max-width: 1250px;}}
-h1, h2, h3 {{color: {NAVY}; letter-spacing: -0.01em;}}
-.sa-hero {{background: linear-gradient(120deg, {NAVY} 0%, #12294f 60%, #1b1f2a 100%); color: white;
-  border-radius: 18px; padding: 28px 32px; margin-bottom: 18px;}}
-.sa-hero h2 {{color: white; margin: 0 0 6px 0; font-size: 1.9rem;}}
-.sa-hero p {{color: #dfe6f2; font-size: 1.05rem; margin: 0;}}
-.sa-hero b {{color: {YELLOW};}}
-.sa-card {{background: white; border: 2px solid {YELLOW}; border-radius: 14px; padding: 16px 18px; height: 100%;}}
-.sa-card h4 {{margin: 0 0 6px 0; color: {NAVY};}}
-.sa-card p {{margin: 0; color: #4A5163; font-size: 0.95rem;}}
-.sa-step {{display:inline-block; background:{YELLOW}; color:#1B1F2A; font-weight:700; border-radius:8px;
-  padding:2px 10px; font-size:0.8rem; margin-bottom:6px;}}
-.sa-quad {{border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; border-left: 0;}}
-.sa-quad h4 {{margin: 0 0 2px 0; font-size: 1.02rem;}}
-.sa-quad small {{color:#4A5163;}}
-.sa-quad ul {{margin: 6px 0 0 0; padding-left: 18px;}}
-.sa-quad li {{margin-bottom: 3px; font-size: 0.93rem;}}
-.sa-tag {{display:inline-block; font-size:0.72rem; font-weight:700; padding:1px 7px; border-radius:6px;
-  background:{NAVY}; color:white; margin-left:4px;}}
-.sa-brief {{background:#F5F7FB; border:1px dashed {BLUE}; border-radius:12px; padding:14px 16px; white-space:pre-wrap;
-  font-size:0.95rem;}}
-div[data-testid="stMetric"] {{background:white; border:1px solid #E4EAF4; border-radius:12px; padding:10px 14px;}}
-.stTabs [data-baseweb="tab-list"] {{gap: 6px;}}
-.stTabs [data-baseweb="tab"] {{font-weight: 600;}}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+html, body, [class*="css"], .stApp {{ font-family: 'Inter', 'Segoe UI', sans-serif; }}
+.stApp {{ background: #F6F7FA; }}
+header[data-testid="stHeader"] {{ background: transparent; height: 0; }}
+section[data-testid="stSidebar"], div[data-testid="collapsedControl"] {{ display: none; }}
+.block-container {{ padding-top: 1.4rem; padding-bottom: 2rem; max-width: 1280px; }}
+h1, h2, h3, h4, h5 {{ color: {INK}; letter-spacing: -0.01em; }}
+.dhead {{ display:flex; align-items:center; gap:14px; flex-wrap: wrap; }}
+.dhead img {{ height: 46px; }}
+.dtitle {{ color:{INK}; font-size: 22px; font-weight: 700; }}
+.chip {{ font-size: 11px; font-weight:600; color: {NAVY}; border: 1px solid {NAVY}; border-radius: 4px; padding: 1px 7px; }}
+.chip.red {{ color:{RED}; border-color:{RED}; }}
+.meta {{ color:{MUTED}; font-size: 12.5px; margin-top: 2px; }}
+div[data-testid="stVerticalBlockBorderWrapper"] {{ background: white; border-radius: 10px; }}
+.ptitle {{ color: {INK}; font-size: 14px; font-weight: 600; margin: 0 0 2px 2px; }}
+.psub {{ color: {MUTED}; font-size: 12px; margin: 0 0 6px 2px; }}
+.bignum {{ color: {INK}; font-size: 44px; font-weight: 300; line-height: 1.05; margin: 10px 0 4px 4px; }}
+.bignum small {{ font-size: 18px; color: {MUTED}; margin-left: 4px; }}
+.bignum.red {{ color:{RED}; }} .bignum.blue {{ color:{BLUE}; }} .bignum.navy {{ color:{NAVY}; }}
+.bigsub {{ color: {MUTED}; font-size: 12.5px; margin: 0 0 6px 6px; }}
+.hero {{ background: linear-gradient(120deg, {NAVY} 0%, #12294f 55%, {INK} 100%); color: white;
+  border-radius: 14px; padding: 26px 30px; }}
+.hero h2 {{ color: white; margin: 0 0 8px 0; font-size: 1.85rem; font-weight: 700; }}
+.hero p {{ color: #dfe6f2; font-size: 1.02rem; margin: 0; max-width: 820px; }}
+.hero b {{ color: {YELLOW}; }}
+.step {{ display:inline-block; background:{YELLOW}; color:{INK}; font-weight:700; border-radius:6px;
+  padding:1px 9px; font-size:0.78rem; margin-bottom:6px; }}
+.quad {{ border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }}
+.quad h4 {{ margin: 0; font-size: 1rem; }}
+.quad .q-sub {{ color:{MUTED}; font-size: 0.8rem; }}
+.quad ul {{ margin: 6px 0 0 0; padding-left: 18px; }}
+.quad li {{ margin-bottom: 3px; font-size: 0.9rem; }}
+.quad li small {{ color:{MUTED}; }}
+.tag {{ display:inline-block; font-size:0.68rem; font-weight:700; padding:0 6px; border-radius:4px;
+  background:{NAVY}; color:white; margin-left:4px; vertical-align: 1px; }}
+.brief {{ background:#F7F9FD; border:1px dashed {BLUE}; border-radius:10px; padding:12px 14px; font-size:0.92rem; }}
+.stTabs [data-baseweb="tab-list"] {{ gap: 20px; border-bottom: 1px solid #E1E5EC; }}
+.stTabs [data-baseweb="tab"] {{ color: {MUTED}; font-size: 14.5px; padding: 6px 2px; background: transparent; }}
+.stTabs [aria-selected="true"] {{ color: {INK} !important; font-weight: 600; }}
+.stTabs [data-baseweb="tab-highlight"] {{ background-color: {RED}; }}
 </style>
 """
 
 
+# ----------------------------------------------------------------- Briques visuelles
 def apply_theme():
     st.markdown(CSS, unsafe_allow_html=True)
+
+
+def header():
+    logo = ""
     if LOGO.exists():
-        try:
-            st.logo(str(LOGO), size="large")
-        except TypeError:
-            st.logo(str(LOGO))
+        logo = f'<img src="data:image/png;base64,{base64.b64encode(LOGO.read_bytes()).decode()}">'
+    st.markdown(
+        f'<div class="dhead">{logo}<span class="dtitle">Plateforme de prévention chantier</span>'
+        '<span class="chip">IA sur place · hors ligne</span><span class="chip red">Prototype</span></div>'
+        '<div class="meta">Le bon plan de sécurité, pour chaque chantier · Hackathon AI for Impact, '
+        "Lenovo × Enactus Morocco</div>", unsafe_allow_html=True)
+
+
+def title(text, sub=None):
+    st.markdown(f"<div class='ptitle'>{text}</div>" + (f"<div class='psub'>{sub}</div>" if sub else ""),
+                unsafe_allow_html=True)
+
+
+def big_number(label, value, unit="", sub="", tone=""):
+    with st.container(border=True):
+        title(label)
+        st.markdown(f"<div class='bignum {tone}'>{value}<small>{unit}</small></div><div class='bigsub'>{sub}</div>",
+                    unsafe_allow_html=True)
+
+
+def chart(fig, height=300):
+    fig.update_layout(height=height, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                      font=dict(family="Inter, Segoe UI, sans-serif", color=MUTED, size=12),
+                      margin=dict(l=10, r=40, t=10, b=10), showlegend=False, separators=", ",
+                      hoverlabel=dict(bgcolor="white", font_color=INK))
+    fig.update_xaxes(showgrid=False, zeroline=False)
+    fig.update_yaxes(gridcolor="#EEF0F4", zeroline=False)
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+
+def hbar(labels, values, color, suffix=""):
+    fig = go.Figure(go.Bar(x=values, y=labels, orientation="h", marker_color=color, marker_line_width=0,
+                           text=[f"{v:.1f}{suffix}" for v in values], textposition="outside", cliponaxis=False))
+    fig.update_yaxes(autorange="reversed", showgrid=False)
+    fig.update_xaxes(showticklabels=False)
+    return fig
 
 
 # ----------------------------------------------------------- Modèle de référence
@@ -71,71 +139,55 @@ def reference_model():
 def zone_scores(site: Site):
     """Score de risque 0-100 par zone, prédit par le modèle pour les conditions du chantier."""
     _, prep, res = reference_model()
-    rows = []
-    for zone in site.phases:
-        rows.append({
-            "chantier_id": site.nom, "region": site.region, "zone": zone, "heure": 14,
-            "temp_c": site.temp_max, "vent_kmh": site.vent_max, "nb_engins": site.nb_engins,
-            "nb_sous_traitants": site.nb_sous_traitants, "heures_poste": 7.0,
-            "nb_quasi_accidents_7j": site.quasi_accidents_7j,
-            "taux_non_conformite_paq": site.taux_non_conformite / 100,
-        })
+    rows = [{"chantier_id": site.nom, "region": site.region, "zone": z, "heure": 14, "temp_c": site.temp_max,
+             "vent_kmh": site.vent_max, "nb_engins": site.nb_engins, "nb_sous_traitants": site.nb_sous_traitants,
+             "heures_poste": 7.0, "nb_quasi_accidents_7j": site.quasi_accidents_7j,
+             "taux_non_conformite_paq": site.taux_non_conformite / 100} for z in site.phases]
     if not rows:
         return {}
     new = R.prepare_new(pd.DataFrame(rows), prep)
-    p = res["model"].predict(new[prep["feats"]])
-    s = R.to_score(p, res["ref"])
+    s = R.to_score(res["model"].predict(new[prep["feats"]]), res["ref"])
     return {z: float(v) for z, v in zip(site.phases, s)}
-
-
-FACTOR_LABELS = {
-    "heures_poste": "Heures de poste cumulées", "nb_engins": "Engins en circulation",
-    "nb_quasi_accidents_7j": "Presque-accidents (7 j)", "taux_non_conformite_paq": "Non-conformités",
-    "temp_c": "Température", "vent_kmh": "Vent", "nb_sous_traitants": "Sous-traitants",
-    "heure": "Heure de la journée", "zone": "Zone", "region": "Ville",
-}
-
-
-def _hbar(df, cat, val, color):
-    return (alt.Chart(df).mark_bar(color=color, cornerRadiusEnd=4)
-            .encode(x=alt.X(f"{val}:Q", title=val), y=alt.Y(f"{cat}:N", sort="-x", title=None, axis=alt.Axis(labelLimit=220)),
-                    tooltip=[cat, val])
-            .properties(height=36 * len(df) + 30))
 
 
 # ------------------------------------------------------------------- Accueil
 def home():
     st.markdown(
-        '<div class="sa-hero"><h2>Le bon plan de sécurité, pour chaque chantier</h2>'
+        '<div class="hero"><h2>Le bon plan de sécurité, pour chaque chantier</h2>'
         "<p>SafeAI analyse votre chantier, identifie ses risques et vous donne le plan de prévention "
         "en quelques minutes, en commençant par <b>les mesures les plus urgentes et les moins coûteuses</b>.</p></div>",
-        unsafe_allow_html=True,
-    )
-    cols = st.columns(3)
-    cards = [
-        ("1 · Voir", "Caméras, drone et photos du chef de chantier : SafeAI repère les EPI manquants et les zones à risque."),
-        ("2 · Prédire", "Un modèle entraîné sur des chantiers passés estime le risque de chaque zone selon la météo, les engins et l'organisation."),
-        ("3 · Agir", "Un plan d'action classé par urgence et par coût, et un briefing du matin prêt à lire à l'équipe."),
-    ]
-    for c, (h, p) in zip(cols, cards):
-        c.markdown(f'<div class="sa-card"><h4>{h}</h4><p>{p}</p></div>', unsafe_allow_html=True)
+        unsafe_allow_html=True)
     st.write("")
-    st.markdown("#### Par où commencer ?")
-    a, b, c = st.columns(3)
-    a.markdown('<span class="sa-step">Chef de chantier</span><br>Onglet **🏗️ Mon chantier** : remplissez la fiche, '
-               "obtenez le plan du jour et le briefing.", unsafe_allow_html=True)
-    b.markdown('<span class="sa-step">Responsable HSE</span><br>Onglet **📊 Tableau de bord** : voyez les chantiers '
-               "prioritaires et ce qui fait monter le risque.", unsafe_allow_html=True)
-    c.markdown('<span class="sa-step">Équipe technique</span><br>Onglet **🧪 Modèle (expert)** : importez vos données '
-               "et mesurez honnêtement la qualité des prévisions.", unsafe_allow_html=True)
-    st.caption("Prototype de hackathon. Les données d'exemple sont simulées. SafeAI propose, le responsable HSE décide.")
+    c = st.columns(3)
+    with c[0]:
+        big_number("Décès liés au travail au Maroc", "≈ 2 000", "/ an",
+                   "Bureau international du travail, cité par le CESE", "red")
+    with c[1]:
+        big_number("Entreprises du BTP qui déclarent leurs accidents", "26", "%",
+                   "13 000 sur 50 000 · CETEMCO (Salama II)", "navy")
+    with c[2]:
+        big_number("Emplois créés dans le BTP en un an", "+74 000", "", "HCP, T2 2024 → T2 2025", "blue")
+
+    st.markdown("#### Comment SafeAI aide")
+    c = st.columns(3)
+    cards = [("Voir", "Caméras, drone et photos du chef : SafeAI repère les casques manquants et les zones à risque.",
+              "📷 Vision"),
+             ("Prédire", "Un modèle entraîné sur des chantiers passés estime le risque de chaque zone selon la météo, "
+              "les engins et l'organisation.", "📊 Tableau de bord HSE"),
+             ("Agir", "Un plan classé par urgence et par coût, un PDF à signer et un briefing à partager à l'équipe.",
+              "🏗️ Mon chantier")]
+    for col, (h, p, tab) in zip(c, cards):
+        with col, st.container(border=True):
+            st.markdown(f'<span class="step">{h}</span><br>{p}<div class="psub" style="margin-top:8px">'
+                        f"Onglet {tab}</div>", unsafe_allow_html=True)
+    st.caption("Prototype de hackathon : les données d'exemple sont simulées. SafeAI propose, le responsable HSE décide.")
 
 
 # --------------------------------------------------------------- Mon chantier
-def _site_form() -> Site:
+def _site_form():
     with st.form("fiche"):
-        st.markdown("##### Fiche du chantier")
-        c1, c2, c3 = st.columns(3)
+        title("Fiche du chantier", "Ce que le chef de chantier sait ce matin")
+        c1, c2, c3 = st.columns([1.2, 1, 1.4])
         nom = c1.text_input("Nom du chantier", "Résidence Al Amal")
         region = c2.selectbox("Ville", REGIONS, format_func=str.capitalize)
         phases = c3.multiselect("Phases en cours", ZONES, default=["gros_oeuvre", "levage_grue"],
@@ -146,38 +198,62 @@ def _site_form() -> Site:
         st_ = c3.number_input("Sous-traitants", 0, 30, 3)
         engins = c4.number_input("Engins en circulation", 0, 30, 2)
         c1, c2, c3, c4 = st.columns(4)
-        temp = c1.slider("Température max prévue (°C)", 5, 48, 34)
-        vent = c2.slider("Vent max prévu (km/h)", 0, 90, 30)
-        quasi = c3.number_input("Presque-accidents (7 derniers jours)", 0, 50, 2)
-        nc = c4.slider("Non-conformités constatées (%)", 0, 60, 12)
+        temp = c1.slider("Température max (°C)", 5, 48, 34)
+        vent = c2.slider("Vent max (km/h)", 0, 90, 30)
+        quasi = c3.number_input("Presque-accidents (7 j)", 0, 50, 2)
+        nc = c4.slider("Non-conformités (%)", 0, 60, 12)
         c1, c2, c3, c4, c5 = st.columns(5)
         tremies = c1.checkbox("Trémies ouvertes", True)
         echaf = c2.checkbox("Échafaudages", True)
         elec = c3.checkbox("Électricité provisoire", True)
         nuit = c4.checkbox("Travail de nuit", False)
-        prof = c5.number_input("Profondeur des fouilles (m)", 0.0, 20.0, 0.0, step=0.5)
+        prof = c5.number_input("Fouilles (m)", 0.0, 20.0, 0.0, step=0.5)
+        casques = st.session_state.get("ppe_missing", 0)
+        if casques:
+            st.markdown(f"<div class='psub'>📷 La caméra a signalé <b>{casques} personne(s) sans casque</b> : "
+                        "la mesure EPI passe en priorité.</div>", unsafe_allow_html=True)
         ok = st.form_submit_button("Générer le plan de prévention", type="primary", use_container_width=True)
-    site = Site(nom, region, int(etages), int(effectif), int(st_), tuple(phases), echaf, tremies, float(prof),
-                elec, nuit, float(temp), float(vent), int(engins), int(quasi), float(nc))
     if ok:
-        st.session_state["site"] = site
+        st.session_state["site"] = Site(nom, region, int(etages), int(effectif), int(st_), tuple(phases), echaf,
+                                        tremies, float(prof), elec, nuit, float(temp), float(vent), int(engins),
+                                        int(quasi), float(nc), int(casques))
+        st.session_state.pop("done", None)
     return st.session_state.get("site")
 
 
-def _quadrant_html(title, subtitle, items, bg, border):
-    tag = '<span class="sa-tag">Obligatoire</span>'
-    lis = "".join(
-        f"<li>{r['Mesure']}{tag if r['Obligatoire'] else ''} <small>({r['Responsable']})</small></li>"
-        for _, r in items.iterrows()
-    ) or "<li><small>Aucune mesure</small></li>"
-    return (f'<div class="sa-quad" style="background:{bg}; border:2px solid {border}">'
-            f"<h4>{title} <small>· {len(items)}</small></h4><small>{subtitle}</small><ul>{lis}</ul></div>")
+def _quadrant(i, items):
+    (name, sub), (bg, border) = QUADRANTS[i], QUAD_STYLE[i]
+    tag = '<span class="tag">Obligatoire</span>'
+    lis = "".join(f"<li>{html.escape(r['Mesure'])}{tag if r['Obligatoire'] else ''} "
+                  f"<small>· {html.escape(r['Responsable'])}</small></li>" for _, r in items.iterrows())
+    lis = lis or "<li><small>Aucune mesure</small></li>"
+    return (f'<div class="quad" style="background:{bg}; border:1.5px solid {border}"><h4>{name} '
+            f'<small style="color:{MUTED}">· {len(items)}</small></h4><div class="q-sub">{sub}</div><ul>{lis}</ul></div>')
+
+
+def _matrix(plan):
+    """Matrice criticité × coût : chaque bulle regroupe les mesures d'une même case."""
+    g = (plan.groupby(["_cout", "Criticité", "_q"])
+         .agg(n=("Code", "size"), codes=("Code", ", ".join),
+              mesures=("Mesure", lambda m: "<br>".join("• " + x for x in m)))
+         .reset_index())
+    fig = go.Figure(go.Scatter(
+        x=g["_cout"], y=g["Criticité"], mode="markers+text", text=g["n"],
+        textfont=dict(color="white", size=12, family="Inter"),
+        marker=dict(size=13 + 4 * g["n"], color=[QUAD_STYLE[q][1] for q in g["_q"]], opacity=0.9,
+                    line=dict(color="white", width=2)),
+        customdata=g[["mesures"]].values, hovertemplate="%{customdata[0]}<extra></extra>"))
+    fig.add_hline(y=11.5, line_dash="dot", line_color="#C9D1DC")
+    fig.add_vline(x=1.5, line_dash="dot", line_color="#C9D1DC")
+    for x, y, t in [(1, 16.8, "À faire aujourd'hui"), (2.5, 16.8, "À planifier vite"),
+                    (1, 0.6, "Routine"), (2.5, 0.6, "À évaluer")]:
+        fig.add_annotation(x=x, y=y, text=t, showarrow=False, font=dict(size=11, color=MUTED))
+    fig.update_xaxes(tickvals=[1, 2, 3], ticktext=["Coût faible", "Moyen", "Élevé"], range=[0.5, 3.5])
+    fig.update_yaxes(title="Criticité", range=[0, 17.8], dtick=4)
+    return fig
 
 
 def mon_chantier():
-    st.markdown("### 🏗️ Mon chantier")
-    st.caption("Remplissez la fiche : SafeAI estime le risque de chaque zone et classe les mesures, "
-               "urgentes et peu coûteuses d'abord.")
     site = _site_form()
     if site is None:
         st.info("Remplissez la fiche puis cliquez sur « Générer le plan de prévention ».")
@@ -187,90 +263,167 @@ def mon_chantier():
         return
     scores = zone_scores(site)
     plan = build_plan(site, scores)
+    today = plan[plan["_q"] == 0]
 
-    st.markdown(f"#### Résultat pour « {site.nom} »")
-    k = st.columns(len(scores) + 2)
-    for col, (z, s) in zip(k, scores.items()):
-        niveau = "🔴 Élevé" if s >= 85 else ("🟠 Modéré" if s >= 60 else "🟢 Faible")
-        col.metric(f"Risque · {ZONE_LABELS[z]}", f"{s:.0f}/100", niveau, delta_color="off")
-    today = plan[plan["Priorité"] == QUADRANTS[0][0]]
-    k[-2].metric("Mesures retenues", len(plan))
-    k[-1].metric("À faire aujourd'hui", len(today))
+    st.markdown(f"#### Résultat pour « {html.escape(site.nom)} »")
+    cols = st.columns(len(scores) + 2)
+    for col, (z, s) in zip(cols, scores.items()):
+        tone, lvl = ("red", "élevé") if s >= 85 else (("navy", "modéré") if s >= 60 else ("blue", "faible"))
+        with col:
+            big_number(f"Risque · {ZONE_LABELS[z]}", f"{s:.0f}", "/100", f"Niveau {lvl}, estimé par le modèle", tone)
+    with cols[-2]:
+        big_number("Mesures retenues", len(plan), "", f"sur {len(CATALOGUE)} au catalogue")
+    with cols[-1]:
+        big_number("À faire aujourd'hui", len(today), "", "urgentes et peu coûteuses", "red")
 
-    st.markdown("#### Plan de prévention : par où commencer")
-    q = [plan[plan["Priorité"] == t] for t, _ in QUADRANTS]
-    a, b = st.columns(2)
-    a.markdown(_quadrant_html(*QUADRANTS[0], q[0], QUAD_COLORS[0], QUAD_BORDERS[0]), unsafe_allow_html=True)
-    b.markdown(_quadrant_html(*QUADRANTS[1], q[1], QUAD_COLORS[1], QUAD_BORDERS[1]), unsafe_allow_html=True)
-    a, b = st.columns(2)
-    a.markdown(_quadrant_html(*QUADRANTS[2], q[2], QUAD_COLORS[2], QUAD_BORDERS[2]), unsafe_allow_html=True)
-    b.markdown(_quadrant_html(*QUADRANTS[3], q[3], QUAD_COLORS[3], QUAD_BORDERS[3]), unsafe_allow_html=True)
-
-    left, right = st.columns([3, 2])
+    left, right = st.columns([1.35, 1])
     with left:
-        st.markdown("##### Détail des mesures")
-        show = plan[["Priorité", "Mesure", "Risque", "Criticité", "Coût", "Ordre de grandeur", "Obligatoire", "Responsable"]]
-        st.dataframe(show, width="stretch", height=320)
-        st.download_button("Télécharger le plan (CSV)", show.to_csv(index_label="Rang").encode("utf-8-sig"),
-                           f"plan_prevention_{site.nom.replace(' ', '_')}.csv", "text/csv")
-    with right:
-        st.markdown("##### Briefing du matin")
-        txt = briefing(site, plan)
-        safe = html.escape(txt).replace("\n", "<br>")
-        st.markdown(f'<div class="sa-brief">{safe}</div>', unsafe_allow_html=True)
-        st.download_button("Télécharger le briefing (TXT)", txt.encode("utf-8"), "briefing.txt", "text/plain")
+        a, b = st.columns(2)
+        q = [plan[plan["_q"] == i] for i in range(4)]
+        a.markdown(_quadrant(0, q[0]), unsafe_allow_html=True)
+        b.markdown(_quadrant(1, q[1]), unsafe_allow_html=True)
+        a.markdown(_quadrant(2, q[2]), unsafe_allow_html=True)
+        b.markdown(_quadrant(3, q[3]), unsafe_allow_html=True)
+    with right, st.container(border=True):
+        title("Matrice criticité × coût", "Le chiffre = nombre de mesures ; survolez une bulle pour les lire")
+        chart(_matrix(plan), height=380)
+
+    txt = briefing(site, plan)
+    left, right = st.columns([1.35, 1])
+    with left, st.container(border=True):
+        title("Suivi du plan", "Cochez les mesures faites : l'avancement apparaît dans le tableau de bord")
+        done = st.session_state.get("done", set())
+        ed = plan[["Priorité", "Mesure", "Criticité", "Coût", "Ordre de grandeur", "Responsable"]].copy()
+        ed.insert(0, "Fait", [c in done for c in plan["Code"]])
+        out = st.data_editor(ed, hide_index=True, use_container_width=True, height=330, key="editor",
+                             disabled=[c for c in ed.columns if c != "Fait"],
+                             column_config={"Fait": st.column_config.CheckboxColumn(width="small")})
+        st.session_state["done"] = set(plan.loc[out["Fait"].values, "Code"])
+        n_done = len(st.session_state["done"])
+        st.progress(n_done / len(plan), text=f"{n_done} / {len(plan)} mesures faites")
+        st.session_state["plan_status"] = (site.nom, n_done, len(plan),
+                                           int(today["Code"].isin(st.session_state["done"]).sum()), len(today))
+    with right, st.container(border=True):
+        title("Briefing du matin", "À lire à l'équipe ou à partager")
+        st.markdown(f'<div class="brief">{html.escape(txt).replace(chr(10), "<br>")}</div>', unsafe_allow_html=True)
+        st.write("")
+        b1, b2 = st.columns(2)
+        b1.link_button("Partager sur WhatsApp", f"https://wa.me/?text={quote(txt)}", use_container_width=True)
+        b2.download_button("Briefing (TXT)", txt.encode("utf-8"), "briefing.txt", "text/plain",
+                           use_container_width=True)
+
+    from pdf_export import plan_pdf
+    pdf = plan_pdf(site, plan, {ZONE_LABELS[k]: v for k, v in scores.items()}, txt)
+    c1, c2, _ = st.columns([1, 1, 2])
+    c1.download_button("📄 Plan de prévention (PDF)", pdf, f"plan_{site.nom.replace(' ', '_')}.pdf",
+                       "application/pdf", type="primary", use_container_width=True)
+    c2.download_button("Plan (CSV)", plan.drop(columns=["_q", "_cout"]).to_csv(index_label="Rang").encode("utf-8-sig"),
+                       "plan_prevention.csv", "text/csv", use_container_width=True)
     with st.expander("Comment SafeAI classe les mesures ?"):
         st.markdown(
             "- **Criticité = gravité × probabilité** (1 à 16), comme dans un document unique d'évaluation des risques.\n"
-            "- La **probabilité** augmente avec les conditions du chantier (étages, vent, chaleur, engins…) "
-            "et avec le **score du modèle** pour la zone.\n"
+            "- La **probabilité** augmente avec les conditions du chantier (étages, vent, chaleur, engins…), "
+            "avec le **score du modèle** pour la zone et avec les **casques manquants** vus par la caméra.\n"
             "- Une mesure est **urgente** si sa criticité est ≥ 12, ou si elle est obligatoire pour un risque très grave.\n"
             "- Ensuite on croise avec le **coût** : urgent et peu coûteux = *à faire aujourd'hui*.\n"
-            "- Coûts : ordres de grandeur indicatifs. Le plan doit être validé par le responsable HSE."
-        )
+            "- Coûts : ordres de grandeur indicatifs. Le plan doit être validé par le responsable HSE.")
 
 
 # --------------------------------------------------------- Tableau de bord HSE
 def dashboard():
-    st.markdown("### 📊 Tableau de bord HSE")
     custom = st.session_state.get("result") is not None and st.session_state.get("prep") is not None
     if custom:
         prep, res = st.session_state["prep"], st.session_state["result"]
-        st.caption("Données : votre dataset (onglet 🧪 Modèle).")
+        src = "votre dataset (onglet 🧪 Modèle)"
     else:
         _, prep, res = reference_model()
-        st.caption("Données : jeu de chantiers d'exemple (simulé). Importez vos données dans l'onglet 🧪 Modèle.")
+        src = "jeu de 60 chantiers d'exemple (simulé)"
+    st.markdown(f"<div class='psub'>Données : {src}</div>", unsafe_allow_html=True)
     d, g, t = prep["d"].copy(), prep["group"], prep["target"]
     d["proba"] = res["oof"]
     agg = d.groupby(g).agg(incidents=(t, "sum"), obs=(t, "mean"), pred=("proba", "mean"))
     rank = agg["pred"].rank(pct=True)
     agg["Niveau"] = np.where(rank >= 0.8, "🔴 Prioritaire", np.where(rank >= 0.5, "🟠 À surveiller", "🟢 Standard"))
 
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Chantiers suivis", len(agg))
-    k2.metric("Chantiers prioritaires", int((agg["Niveau"] == "🔴 Prioritaire").sum()))
-    k3.metric("Incidents enregistrés", int(agg["incidents"].sum()))
-    k4.metric("Taux d'incident", f"{d[t].mean():.1%}")
+    status = st.session_state.get("plan_status")
+    c = st.columns(4)
+    with c[0]:
+        big_number("Chantiers suivis", len(agg), "", "dans le portefeuille")
+    with c[1]:
+        big_number("Chantiers prioritaires", int((agg["Niveau"] == "🔴 Prioritaire").sum()), "",
+                   "20 % les plus exposés", "red")
+    with c[2]:
+        big_number("Taux d'incident", f"{d[t].mean() * 100:.1f}", "%", f"{int(agg['incidents'].sum())} incidents")
+    with c[3]:
+        if status:
+            nom, n_done, n_tot, t_done, t_tot = status
+            big_number(f"Plan · {nom}", n_done, f"/ {n_tot}", f"mesures faites · {t_done}/{t_tot} du jour", "blue")
+        else:
+            big_number("Plan du jour", "—", "", "générez-le dans 🏗️ Mon chantier", "blue")
 
-    a, b = st.columns([3, 2])
-    with a:
-        st.markdown("##### Chantiers à voir en premier")
-        top = agg.sort_values("pred", ascending=False).head(10).reset_index()
+    left, right = st.columns([1.5, 1])
+    with left, st.container(border=True):
+        title("Chantiers à voir en premier", "Risque prédit sur des chantiers jamais vus par le modèle")
+        top = agg.sort_values("pred", ascending=False).head(12).reset_index()
         top["Risque prédit (%)"] = (top["pred"] * 100).round(1)
         top["Taux observé (%)"] = (top["obs"] * 100).round(1)
         st.dataframe(top[[g, "Niveau", "Risque prédit (%)", "Taux observé (%)", "incidents"]]
-                     .rename(columns={"incidents": "Incidents", g: "Chantier"}), hide_index=True, width="stretch", height=380)
-    with b:
+                     .rename(columns={g: "Chantier", "incidents": "Incidents"}), hide_index=True,
+                     use_container_width=True, height=440,
+                     column_config={"Risque prédit (%)": st.column_config.ProgressColumn(
+                         format="%.1f", min_value=0, max_value=float(top["Risque prédit (%)"].max()))})
+    with right:
         cat = next((c for c in prep["cats"] if "zone" in c.lower()), prep["cats"][0] if prep["cats"] else None)
         if cat:
-            st.markdown(f"##### Risque moyen par {cat}")
-            z = d.groupby(cat, observed=True)["proba"].mean().mul(100).round(1).reset_index()
-            z.columns = ["Catégorie", "Risque (%)"]
-            z["Catégorie"] = z["Catégorie"].astype(str).map(lambda v: ZONE_LABELS.get(v, v))
-            st.altair_chart(_hbar(z, "Catégorie", "Risque (%)", RED), use_container_width=True)
-        st.markdown("##### Ce qui fait le plus monter le risque")
-        imp = res["importance"].head(6).mul(100).round(1).reset_index()
-        imp.columns = ["Facteur", "Poids (%)"]
-        imp["Facteur"] = imp["Facteur"].map(lambda v: FACTOR_LABELS.get(v, v))
-        st.altair_chart(_hbar(imp, "Facteur", "Poids (%)", NAVY), use_container_width=True)
-    st.caption("Risque prédit : estimation sur des chantiers jamais vus par le modèle (validation par chantier).")
+            with st.container(border=True):
+                title(f"Risque moyen par {cat}", "Probabilité d'incident prédite, en %")
+                z = d.groupby(cat, observed=True)["proba"].mean().mul(100).sort_values(ascending=False)
+                chart(hbar([ZONE_LABELS.get(str(i), str(i)) for i in z.index], z.values, RED, " %"), height=150)
+        with st.container(border=True):
+            title("Ce qui fait monter le risque", "Poids de chaque facteur dans le modèle, en %")
+            imp = res["importance"].head(6).mul(100)
+            chart(hbar([FACTOR_LABELS.get(i, i) for i in imp.index], imp.values, NAVY, " %"), height=220)
+
+
+# ------------------------------------------------------------------ Vision EPI
+def ppe_section():
+    import ppe
+    from PIL import Image
+
+    with st.container(border=True):
+        title("Contrôle des casques (YOLOv8)",
+              f"Modèle public {ppe.PPE_REPO} · tourne en local, l'image n'est envoyée à aucun service")
+        src = st.radio("Image", ["Photo de démonstration", "Ma photo"], horizontal=True, key="ppe_src")
+        up = st.file_uploader("Photo (JPG, PNG)", type=["jpg", "jpeg", "png"], key="ppe_up") if src == "Ma photo" else None
+        if src == "Photo de démonstration" and DEMO_IMG.exists():
+            st.image(str(DEMO_IMG), width=420, caption="Photo de démonstration (image générée pour le pitch)")
+        if not st.button("Analyser les casques", type="primary", key="ppe_go",
+                         disabled=(src == "Ma photo" and up is None)):
+            return
+        img = Image.open(io.BytesIO(up.getvalue()) if up else DEMO_IMG).convert("RGB")
+        img.thumbnail((1400, 1400))
+        try:
+            with st.spinner("Chargement du modèle et analyse…"):
+                dets = ppe.detect(img)
+        except ImportError:
+            st.error("Installe d'abord les dépendances vision : pip install -r requirements-vision.txt")
+            return
+        except Exception as err:  # téléchargement ou inférence impossible
+            st.error(f"Analyse indisponible ({type(err).__name__}). Le premier lancement télécharge le modèle "
+                     "depuis Hugging Face : vérifie la connexion.")
+            return
+        s = ppe.summary(dets)
+        st.session_state["ppe_missing"] = s["sans_casque"]
+        c = st.columns(3)
+        with c[0]:
+            big_number("Avec casque", s["avec_casque"], "", "têtes détectées", "blue")
+        with c[1]:
+            big_number("Sans casque", s["sans_casque"], "", "à vérifier sur place", "red" if s["sans_casque"] else "")
+        with c[2]:
+            rate = "—" if s["taux_conformite"] is None else f"{s['taux_conformite'] * 100:.0f}"
+            big_number("Conformité casque", rate, "" if s["taux_conformite"] is None else "%", "sur cette image")
+        st.image(ppe.annotate(img, dets), use_container_width=True)
+        if s["sans_casque"]:
+            st.warning("Le plan de 🏗️ Mon chantier tiendra compte des casques manquants : régénérez-le.")
+        st.caption("Résultat indicatif d'un modèle public (mAP@0.5 = 0.836 annoncé par son auteur), "
+                   "pas encore évalué sur des chantiers marocains. Le chef de chantier vérifie toujours.")

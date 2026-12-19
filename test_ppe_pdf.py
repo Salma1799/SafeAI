@@ -1,0 +1,35 @@
+from PIL import Image
+
+import ppe
+from pdf_export import plan_pdf
+from prevention import Site, briefing, build_plan
+
+
+def test_parse_garde_les_casques_et_les_tetes_nues():
+    names = {0: "Hardhat", 1: "NO-Hardhat", 2: "Person"}
+    rows = [(0, 0.9, (0, 0, 10, 10)), (1, 0.8, (20, 0, 30, 10)), (2, 0.9, (0, 0, 50, 50)), (1, 0.1, (5, 5, 6, 6))]
+    dets = ppe.parse(names, rows)
+    assert [d.missing for d in dets] == [False, True]
+    s = ppe.summary(dets)
+    assert s == {"avec_casque": 1, "sans_casque": 1, "taux_conformite": 0.5}
+
+
+def test_annotate_garde_la_taille():
+    img = Image.new("RGB", (200, 100), "white")
+    out = ppe.annotate(img, ppe.parse({0: "NO-Hardhat"}, [(0, 0.9, (10, 20, 60, 80))]))
+    assert out.size == img.size
+
+
+def test_casque_manquant_rend_la_mesure_epi_urgente():
+    sans = build_plan(Site(effectif=20))
+    avec = build_plan(Site(effectif=20, casques_manquants=2))
+    prio = lambda p: p.loc[p["Code"] == "G1", "Priorité"].iloc[0]
+    assert prio(sans) != "À faire aujourd'hui"
+    assert prio(avec) == "À faire aujourd'hui"
+
+
+def test_pdf_genere():
+    s = Site(nom="Résidence Test")
+    plan = build_plan(s)
+    pdf = plan_pdf(s, plan, {"Gros œuvre": 72.0}, briefing(s, plan))
+    assert pdf[:4] == b"%PDF" and len(pdf) > 2000
