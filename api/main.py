@@ -4,58 +4,78 @@ SafeAI · API (FastAPI).
 Lancer depuis la racine du dépôt :
     python -m uvicorn api.main:app --port 8000
 L'interface React compilée (web/dist) est servie sur la même adresse.
+Documentation interactive de l'API : /api/docs
 """
+import base64
 import io
 import json
 import os
+import re
 import secrets
 import sys
-from dataclasses import replace
+import time
+import unicodedata
+from dataclasses import asdict, replace
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Literal
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from fastapi import FastAPI, File, HTTPException, UploadFile  # noqa: E402
 from fastapi.responses import FileResponse, Response  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
-from pydantic import BaseModel  # noqa: E402
-
-import risk_engine as R  # noqa: E402
-import weather as W  # noqa: E402
-from prevention import CATALOGUE, QUADRANTS, briefing, build_plan  # noqa: E402
-from train_model import generate_data  # noqa: E402
+from pydantic import BaseModel, Field  # noqa: E402
 
 from api.demo import DEVICES, SITES, point_dict  # noqa: E402
+from safeai import darija as D  # noqa: E402
+from safeai import risk_engine as R  # noqa: E402
+from safeai import weather as W  # noqa: E402
+from safeai.prevention import (  # noqa: E402
+    CATALOGUE,
+    CODES,
+    EQUIPES,
+    MESURES_DU_JOUR,
+    QUADRANTS,
+    Site,
+    briefing,
+    build_plan,
+    plan_du_jour,
+)
+from safeai.store import Store, today  # noqa: E402
+from safeai.train_model import generate_data  # noqa: E402
 
-app = FastAPI(title="SafeAI API", version="1.0")
+VERSION = "2.0.0"
+app = FastAPI(title="SafeAI API", version=VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json",
+              description="Jumeau numérique et plan de prévention des chantiers · tourne sur place, hors ligne.")
 
 DEMO_EMAIL, DEMO_PASSWORD = "demo@safeai.ma", "safeai-2026"
 ZONE_LABELS = {"gros_oeuvre": "Gros œuvre", "levage_grue": "Levage (grue)", "fouilles": "Fouilles",
                "general": "Tout le chantier"}
-
-# État en mémoire (prototype) : mesures faites, alertes lues, casques manquants vus par la caméra.
-STATE = {"done": {}, "read": set(), "ppe": {}, "devices": {k: [dict(d) for d in v] for k, v in DEVICES.items()}}
-
-
-# ------------------------------------------------------------------ Modèle
-_MODEL = {}
+DB = Store()
+# État léger gardé en mémoire : appareils ajoutés pendant la session.
+STATE = {"devices": {k: [dict(d) for d in v] for k, v in DEVICES.items()}}
+# Hypothèse de temps gagné par le HSE pour un plan du jour (à mesurer pendant le pilote).
+MINUTES_HSE_PAR_PLAN = 40
 
 
-def model():
-    if not _MODEL:
-        df = generate_data()
-        prep = R.prepare(df, "target_incident", "chantier_id")
-        res = R.run_analysis(prep, with_learning_curve=False)
-        _MODEL.update(df=df, prep=prep, res=res)
-    return _MODEL
+# ------------------------------------------------------------------ Chantiers
+def all_sites():
+    out = {k: dict(v) for k, v in SITES.items()}
+    for sid, data in DB.custom_sites().items():
+        fiche = Site(**{**data["fiche"], "phases": tuple(data["fiche"]["phases"])})
+        if sid in out:  # fiche d'un chantier de démo modifiée
+            out[sid] = out[sid] | {k: data[k] for k in ("nom", "ville", "adresse", "description") if k in data}
+            out[sid]["fiche"] = fiche
+        else:
+            out[sid] = data | {"fiche": fiche, "custom": True}
+    return out
 
 
 def site_or_404(site_id):
-    s = SITES.get(site_id)
+    s = all_sites().get(site_id)
     if not s:
         raise HTTPException(404, "Chantier inconnu")
     return s
@@ -67,13 +87,48 @@ def weather_for(s):
     return W.forecast(s["region"])
 
 
+def points(s):
+    return [point_dict(s["id"], p) for p in s.get("points", [])]
+
+
+def last_ppe(site_id):
+    c = DB.constats(site_id, 1)
+    return c[0]["sans_casque"] if c else None
+
+
 def fiche(s):
-    """Fiche du chantier, ajustée avec la météo du jour et les casques manquants vus par la caméra."""
+    """Fiche du chantier, ajustée avec la météo du jour et la dernière analyse des caméras."""
     f = s["fiche"]
     w = weather_for(s)
     if w:
         f = replace(f, temp_max=float(w["today"]["temp_max"]), vent_max=float(w["today"]["rafales"]))
-    return replace(f, casques_manquants=STATE["ppe"].get(s["id"], 0))
+    ppe = last_ppe(s["id"])
+    if ppe is None:  # pas encore d'analyse : on prend ce que montre la caméra d'entrée de la démo
+        ppe = sum(1 for p in s.get("points", []) if p[2] == "epi" and p[6] in ("danger", "attention")) * 2
+    return replace(f, casques_manquants=ppe)
+
+
+def constats(s):
+    """Ce que voient les caméras, le drone et le chef : {code de mesure: 2 danger / 1 à surveiller}."""
+    out = {}
+    for p in points(s):
+        lvl = {"danger": 2, "attention": 1}.get(p["status"], 0)
+        out[p["mesure"]] = max(out.get(p["mesure"], 0), lvl)
+    if (last_ppe(s["id"]) or 0) > 0:
+        out["G1"] = 2
+    return out
+
+
+_MODEL = {}
+
+
+def model():
+    if not _MODEL:
+        df = generate_data()
+        prep = R.prepare(df, "target_incident", "chantier_id")
+        res = R.run_analysis(prep, with_learning_curve=False)
+        _MODEL.update(df=df, prep=prep, res=res)
+    return _MODEL
 
 
 def zone_scores(f):
@@ -87,24 +142,24 @@ def zone_scores(f):
     return {z: round(float(v), 1) for z, v in zip(f.phases, sc)}
 
 
-def points(site_id):
-    return [point_dict(site_id, p) for p in SITES[site_id]["points"]]
-
-
 def plan_for(site_id):
+    t0 = time.perf_counter()
     s = site_or_404(site_id)
     f = fiche(s)
     scores = zone_scores(f)
-    plan = build_plan(f, scores)
-    done = STATE["done"].get(site_id, set())
+    plan = build_plan(f, scores, constats(s))
+    jour = plan_du_jour(plan)
+    done = DB.done(site_id)
     rows = []
     for rang, r in plan.iterrows():
         rows.append({"rang": int(rang), "code": r["Code"], "mesure": r["Mesure"], "risque": r["Risque"],
                      "priorite": r["Priorité"], "quadrant": int(r["_q"]), "criticite": int(r["Criticité"]),
-                     "gravite": r["Gravité"], "cout": r["Coût"], "cout_niveau": int(r["_cout"]),
-                     "ordre_grandeur": r["Ordre de grandeur"], "obligatoire": bool(r["Obligatoire"]),
-                     "responsable": r["Responsable"], "zone": r["Zone"], "fait": r["Code"] in done})
-    return f, scores, plan, rows
+                     "gravite": r["Gravité"], "probabilite": int(r["Probabilité"]), "cout": r["Coût"],
+                     "cout_niveau": int(r["_cout"]), "ordre_grandeur": r["Ordre de grandeur"],
+                     "obligatoire": bool(r["Obligatoire"]), "responsable": r["Responsable"], "zone": r["Zone"],
+                     "equipes": r["Équipes"].split(","), "reference": r["Référence"], "constat": r["Constat"],
+                     "aujourdhui": r["Code"] in jour, "fait": r["Code"] in done})
+    return s, f, scores, plan, jour, rows, round((time.perf_counter() - t0) * 1000)
 
 
 # ------------------------------------------------------------------ Schémas
@@ -119,21 +174,84 @@ class NewDevice(BaseModel):
     zone: str
 
 
-# ------------------------------------------------------------------ Routes
+class Fiche(BaseModel):
+    nom: str = Field(min_length=2, max_length=80)
+    ville: str = "Casablanca"
+    region: Literal["casablanca", "bouskoura", "rabat", "tanger"] = "casablanca"
+    adresse: str = ""
+    nb_etages: int = Field(4, ge=0, le=60)
+    effectif: int = Field(40, ge=1, le=2000)
+    nb_sous_traitants: int = Field(2, ge=0, le=50)
+    phases: list[Literal["gros_oeuvre", "levage_grue", "fouilles"]] = ["gros_oeuvre"]
+    echafaudages: bool = True
+    tremies: bool = True
+    profondeur_fouille: float = Field(0, ge=0, le=40)
+    travaux_electriques: bool = True
+    travail_nuit: bool = False
+    nb_engins: int = Field(1, ge=0, le=100)
+    quasi_accidents_7j: int = Field(0, ge=0, le=100)
+    taux_non_conformite: float = Field(10, ge=0, le=100)
+
+
+class Validation(BaseModel):
+    par: str = Field(min_length=2, max_length=80)
+    commentaire: str = ""
+
+
+class NearMiss(BaseModel):
+    zone: str
+    categorie: str
+    description: str = Field(min_length=5, max_length=600)
+    gravite: int = Field(2, ge=1, le=4)
+    source: str = "Chef de chantier"
+    mesure: str = ""
+
+
+class NearMissUpdate(BaseModel):
+    statut: Literal["signale", "analyse", "traite"] | None = None
+    cause: str | None = None
+    action: str | None = None
+    mesure: str | None = None
+
+
+class BriefingSent(BaseModel):
+    equipe: str = "tous"
+    canal: Literal["lecture", "whatsapp", "impression"] = "lecture"
+
+
+# ------------------------------------------------------------------ Routes : système
+@app.get("/api/health")
+def health():
+    """État du PC sur place : version, mode hors ligne, LLM Darija branché ou non."""
+    return {"ok": True, "version": VERSION, "hors_ligne": bool(os.getenv("SAFEAI_WEATHER_FIXTURE")),
+            "llm_darija": bool(os.getenv("SAFEAI_LLM_URL")), "images_conservees": False,
+            "referentiel": len(CATALOGUE)}
+
+
 @app.post("/api/auth/login")
 def login(body: Login):
     if body.email.strip().lower() != DEMO_EMAIL or body.password != DEMO_PASSWORD:
         raise HTTPException(401, "E-mail ou mot de passe incorrect")
-    return {"token": secrets.token_urlsafe(16), "user": {"email": DEMO_EMAIL, "nom": "Responsable HSE",
+    return {"token": secrets.token_urlsafe(16), "user": {"email": DEMO_EMAIL, "nom": "Salma · Responsable HSE",
                                                          "entreprise": "Mon entreprise BTP"}}
+
+
+# ------------------------------------------------------------------ Routes : chantiers et fiche
+def _fiche_json(f):
+    return {"etages": f.nb_etages, "effectif": f.effectif, "sous_traitants": f.nb_sous_traitants,
+            "engins": f.nb_engins, "phases": list(f.phases), "temp_max": f.temp_max, "vent_max": f.vent_max,
+            "quasi_accidents_7j": f.quasi_accidents_7j, "non_conformites": f.taux_non_conformite,
+            "casques_manquants": f.casques_manquants, "echafaudages": f.echafaudages, "tremies": f.tremies,
+            "profondeur_fouille": f.profondeur_fouille, "travaux_electriques": f.travaux_electriques,
+            "travail_nuit": f.travail_nuit}
 
 
 @app.get("/api/sites")
 def list_sites():
     out = []
-    for s in SITES.values():
-        pts = points(s["id"])
-        out.append({k: s[k] for k in ("id", "nom", "ville", "adresse", "description")} |
+    for s in all_sites().values():
+        pts = points(s)
+        out.append({k: s.get(k, "") for k in ("id", "nom", "ville", "adresse", "description")} |
                    {"danger": sum(p["status"] == "danger" for p in pts), "points": len(pts)})
     return out
 
@@ -143,34 +261,99 @@ def get_site(site_id: str):
     s = site_or_404(site_id)
     f = fiche(s)
     scores = zone_scores(f)
-    pts = points(site_id)
+    pts = points(s)
     counts = {k: sum(p["status"] == k for p in pts) for k in ("securise", "attention", "danger", "a_verifier")}
     zones = []
     for z in s["zones"]:
         zp = [p for p in pts if p["zone"] == z["id"]]
         zones.append(z | {"label": ZONE_LABELS.get(z["id"], z["id"]), "score": scores.get(z["id"]),
                           "danger": sum(p["status"] == "danger" for p in zp), "points": len(zp)})
-    return {k: s[k] for k in ("id", "nom", "ville", "adresse", "description", "lat", "lon", "building", "crane")} | {
-        "fiche": {"etages": f.nb_etages, "effectif": f.effectif, "sous_traitants": f.nb_sous_traitants,
-                  "engins": f.nb_engins, "phases": list(f.phases), "temp_max": f.temp_max, "vent_max": f.vent_max,
-                  "quasi_accidents_7j": f.quasi_accidents_7j, "non_conformites": f.taux_non_conformite,
-                  "casques_manquants": f.casques_manquants},
-        "scores": scores, "zones": zones, "counts": counts}
+    return {k: s.get(k) for k in ("id", "nom", "ville", "adresse", "description", "lat", "lon", "building", "crane")} | {
+        "fiche": _fiche_json(f), "fiche_saisie": asdict(s["fiche"]) | {"phases": list(s["fiche"].phases)},
+        "region": s["region"], "scores": scores, "zones": zones, "counts": counts}
+
+
+def slug(txt):
+    t = unicodedata.normalize("NFKD", txt).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:40] or "chantier"
+
+
+def _layout(b: Fiche):
+    """Géométrie par défaut du jumeau pour un nouveau chantier (bâtiment, grue, zones)."""
+    pit = b.profondeur_fouille if "fouilles" in b.phases else 0
+    w, d = (34, 22) if pit else (30, 16)
+    building = {"x": 0, "y": 0, "w": w, "d": d, "floors": max(1, b.nb_etages + 1), "built": max(1, b.nb_etages)}
+    if pit:
+        building |= {"pit": pit}
+    crane = {"x": 38, "y": 8, "h": max(20, 3 * b.nb_etages + 15), "jib": 34, "angle": 200} if "levage_grue" in b.phases else None
+    zones = []
+    if "gros_oeuvre" in b.phases:
+        zones.append({"id": "gros_oeuvre", "nom": "Bâtiment · gros œuvre", "rect": [-2, -2, w + 2, d + 2]})
+    if "fouilles" in b.phases:
+        zones.append({"id": "fouilles", "nom": "Fouille", "rect": [-2, -2, w + 2, d + 2]})
+    if crane:
+        zones.append({"id": "levage_grue", "nom": "Aire de la grue", "rect": [w + 2, -4, w + 16, d + 4]})
+    zones.append({"id": "general", "nom": "Accès et stockage", "rect": [-10, d + 2, w + 16, d + 14]})
+    return building, crane, zones
+
+
+@app.post("/api/sites", status_code=201)
+def create_site(b: Fiche):
+    """Nouveau chantier depuis la fiche : le plan de prévention est prêt aussitôt."""
+    sid = slug(b.nom)
+    existing = all_sites()
+    base, i = sid, 2
+    while sid in existing:
+        sid, i = f"{base}-{i}", i + 1
+    building, crane, zones = _layout(b)
+    lat, lon = W.CITIES.get(b.region, W.CITIES["casablanca"])
+    phases_txt = " · ".join(ZONE_LABELS[p] for p in b.phases)
+    data = {"id": sid, "nom": b.nom, "ville": b.ville, "region": b.region, "adresse": b.adresse or b.ville,
+            "lat": lat, "lon": lon, "description": f"R+{b.nb_etages} · {phases_txt}", "building": building,
+            "crane": crane, "zones": zones, "points": [], "fiche": _site_from(b)}
+    DB.save_site(sid, data | {"fiche": asdict(data["fiche"])})
+    DB.log(sid, "Responsable HSE", "chantier_cree", b.nom)
+    STATE["devices"].setdefault(sid, [])
+    return {"id": sid}
+
+
+def _site_from(b: Fiche):
+    return Site(nom=b.nom, region=b.region, nb_etages=b.nb_etages, effectif=b.effectif,
+                nb_sous_traitants=b.nb_sous_traitants, phases=tuple(b.phases), echafaudages=b.echafaudages,
+                tremies=b.tremies, profondeur_fouille=b.profondeur_fouille,
+                travaux_electriques=b.travaux_electriques, travail_nuit=b.travail_nuit, nb_engins=b.nb_engins,
+                quasi_accidents_7j=b.quasi_accidents_7j, taux_non_conformite=b.taux_non_conformite)
+
+
+@app.put("/api/sites/{site_id}/fiche")
+def update_fiche(site_id: str, b: Fiche):
+    s = site_or_404(site_id)
+    f = _site_from(b)
+    if s.get("custom"):
+        building, crane, zones = _layout(b)
+        data = {k: s[k] for k in ("id", "lat", "lon", "points")} | {
+            "nom": b.nom, "ville": b.ville, "region": b.region, "adresse": b.adresse or b.ville,
+            "description": f"R+{b.nb_etages} · " + " · ".join(ZONE_LABELS[p] for p in b.phases),
+            "building": building, "crane": crane, "zones": zones}
+    else:
+        data = {"nom": b.nom, "ville": b.ville, "adresse": b.adresse or s["adresse"]}
+    DB.save_site(site_id, data | {"fiche": asdict(f)})
+    DB.log(site_id, "Responsable HSE", "fiche_modifiee", b.nom)
+    return {"ok": True}
 
 
 @app.get("/api/sites/{site_id}/points")
 def get_points(site_id: str):
-    site_or_404(site_id)
-    return points(site_id)
+    return points(site_or_404(site_id))
 
 
 @app.get("/api/sites/{site_id}/points/{n}")
 def get_point(site_id: str, n: int):
-    site_or_404(site_id)
-    p = next((p for p in points(site_id) if p["n"] == n), None)
+    s = site_or_404(site_id)
+    p = next((p for p in points(s) if p["n"] == n), None)
     if not p:
         raise HTTPException(404, "Point inconnu")
-    m = next((m for m in CATALOGUE if m.code == p["mesure"]), None)
+    m = CODES.get(p["mesure"])
     hist = []
     base = datetime.fromisoformat(p["observed_at"])
     seq = {"danger": ["attention", "attention", "danger"], "attention": ["securise", "attention", "attention"],
@@ -178,34 +361,108 @@ def get_point(site_id: str, n: int):
     for i, st_ in enumerate(seq[p["status"]]):
         hist.append({"date": (base - timedelta(days=2 - i)).isoformat(timespec="minutes"), "status": st_})
     return p | {"mesure_detail": None if not m else {"code": m.code, "mesure": m.mesure, "risque": m.risque,
-                                                      "obligatoire": m.obligatoire, "responsable": m.responsable},
+                                                      "obligatoire": m.obligatoire, "responsable": m.responsable,
+                                                      "darija": D.consigne(m.code)},
                 "history": hist}
 
 
+# ------------------------------------------------------------------ Routes : plan de prévention
 @app.get("/api/sites/{site_id}/plan")
 def get_plan(site_id: str):
-    f, scores, plan, rows = plan_for(site_id)
+    s, f, scores, plan, jour, rows, ms = plan_for(site_id)
     return {"rows": rows, "quadrants": [{"nom": q, "sous_titre": sub} for q, sub in QUADRANTS],
-            "briefing": briefing(f, plan), "scores": scores, "catalogue": len(CATALOGUE)}
+            "briefing": briefing(f, plan), "scores": scores, "catalogue": len(CATALOGUE),
+            "possibles": len(rows), "du_jour": jour, "objectif_du_jour": MESURES_DU_JOUR,
+            "validation": DB.validation(site_id), "calcule_en_ms": ms}
 
 
 @app.post("/api/sites/{site_id}/plan/{code}/toggle")
 def toggle_done(site_id: str, code: str):
     site_or_404(site_id)
-    done = STATE["done"].setdefault(site_id, set())
-    done.symmetric_difference_update({code})
-    return {"code": code, "fait": code in done}
+    if code not in CODES:
+        raise HTTPException(404, "Mesure inconnue")
+    return {"code": code, "fait": DB.toggle(site_id, code)}
+
+
+@app.post("/api/sites/{site_id}/plan/validate")
+def validate_plan(site_id: str, body: Validation):
+    """Le responsable HSE valide le plan du jour proposé par l'IA."""
+    *_, jour, _, _ = plan_for(site_id)
+    return DB.validate(site_id, body.par.strip(), body.commentaire.strip(), jour)
+
+
+@app.delete("/api/sites/{site_id}/plan/validate")
+def unvalidate_plan(site_id: str):
+    site_or_404(site_id)
+    DB.unvalidate(site_id, "Responsable HSE")
+    return {"ok": True}
 
 
 @app.get("/api/sites/{site_id}/plan.pdf")
 def plan_pdf(site_id: str):
-    from pdf_export import plan_pdf as make_pdf
-    f, scores, plan, _ = plan_for(site_id)
-    pdf = make_pdf(f, plan, {ZONE_LABELS[k]: v for k, v in scores.items()}, briefing(f, plan))
+    from safeai.pdf_export import plan_pdf as make_pdf
+    s, f, scores, plan, jour, _, _ = plan_for(site_id)
+    pdf = make_pdf(f, plan, {ZONE_LABELS[k]: v for k, v in scores.items()}, briefing(f, plan),
+                   du_jour=jour, validation=DB.validation(site_id), darija=D.briefing_darija(f, jour)["latin"])
     return Response(pdf, media_type="application/pdf",
-                    headers={"Content-Disposition": f'attachment; filename="plan_{site_id}.pdf"'})
+                    headers={"Content-Disposition": f'attachment; filename="plan_{site_id}_{today()}.pdf"'})
 
 
+@app.get("/api/referentiel")
+def referentiel():
+    """Le référentiel complet des mesures (règles écrites, sans IA)."""
+    return [{"code": m.code, "mesure": m.mesure, "risque": m.risque, "zone": m.zone, "gravite": m.gravite,
+             "cout": m.cout, "obligatoire": m.obligatoire, "responsable": m.responsable,
+             "equipes": list(m.equipes), "reference": m.reference, "darija": D.consigne(m.code)} for m in CATALOGUE]
+
+
+# ------------------------------------------------------------------ Routes : briefing Darija
+@app.get("/api/sites/{site_id}/briefing")
+def get_briefing(site_id: str, llm: bool = False):
+    s, f, _, plan, jour, rows, _ = plan_for(site_id)
+    b = D.briefing_darija(f, jour)
+    if llm:
+        txt = D.ameliorer_avec_llm(f, jour)
+        if txt:
+            b |= {"llm": txt, "source": "LLM Darija local + règles du référentiel"}
+    sent = DB.briefings(site_id, today())
+    return b | {"francais": briefing(f, plan), "envoyes": sent, "chantier": s["nom"],
+                "mesures": [r for r in rows if r["aujourdhui"]], "llm_disponible": bool(os.getenv("SAFEAI_LLM_URL"))}
+
+
+@app.post("/api/sites/{site_id}/briefing/sent")
+def briefing_sent(site_id: str, body: BriefingSent):
+    site_or_404(site_id)
+    if body.equipe not in EQUIPES:
+        raise HTTPException(400, "Équipe inconnue")
+    DB.briefing_sent(site_id, body.equipe, body.canal)
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ Routes : presque-accidents
+@app.get("/api/sites/{site_id}/near-misses")
+def list_near_misses(site_id: str):
+    site_or_404(site_id)
+    return DB.near_misses(site_id)
+
+
+@app.post("/api/sites/{site_id}/near-misses", status_code=201)
+def add_near_miss(site_id: str, body: NearMiss):
+    site_or_404(site_id)
+    if body.mesure and body.mesure not in CODES:
+        raise HTTPException(400, "Mesure inconnue")
+    return DB.add_near_miss(site_id, body.model_dump())
+
+
+@app.patch("/api/near-misses/{nid}")
+def update_near_miss(nid: int, body: NearMissUpdate):
+    out = DB.update_near_miss(nid, body.model_dump(exclude_none=True))
+    if not out:
+        raise HTTPException(404, "Presque-accident inconnu")
+    return out
+
+
+# ------------------------------------------------------------------ Routes : alertes, météo, appareils
 @app.get("/api/sites/{site_id}/weather")
 def get_weather(site_id: str):
     s = site_or_404(site_id)
@@ -216,20 +473,27 @@ def get_weather(site_id: str):
 
 
 def _alerts(site_id):
-    s = SITES[site_id]
+    s = site_or_404(site_id)
     out = []
-    for p in points(site_id):
+    for p in points(s):
         if p["status"] in ("danger", "attention", "a_verifier"):
             lvl = {"danger": "urgent", "attention": "attention", "a_verifier": "info"}[p["status"]]
             out.append({"id": f"{site_id}-p{p['n']}", "niveau": lvl, "type": p["kind"], "point": p["n"],
                         "titre": f"Point n°{p['n']} · {p['title']}", "texte": p["description"],
                         "conseil": p["advice"], "lieu": p["label"], "date": p["observed_at"], "source": p["source"]})
-    miss = STATE["ppe"].get(site_id, 0)
+    miss = last_ppe(site_id) or 0
     if miss:
-        out.append({"id": f"{site_id}-ppe", "niveau": "urgent", "type": "epi", "point": None,
+        c = DB.constats(site_id, 1)[0]
+        out.append({"id": f"{site_id}-ppe-{c['id']}", "niveau": "urgent", "type": "epi", "point": None,
                     "titre": f"{miss} personne(s) sans casque", "texte": "Détecté par l'analyse IA de la dernière photo.",
                     "conseil": "Arrêter le travail concerné et équiper les personnes.", "lieu": s["nom"],
-                    "date": datetime.now().isoformat(timespec="minutes"), "source": "Analyse IA"})
+                    "date": c["a"], "source": "Analyse IA"})
+    for nm in DB.near_misses(site_id):
+        if nm["statut"] == "signale":
+            out.append({"id": f"{site_id}-pa{nm['id']}", "niveau": "urgent" if nm["gravite"] >= 4 else "attention",
+                        "type": "presque_accident", "point": None, "titre": f"Presque-accident à analyser · {nm['categorie']}",
+                        "texte": nm["description"], "conseil": "Analyser la cause et décider d'une action.",
+                        "lieu": ZONE_LABELS.get(nm["zone"], nm["zone"]), "date": nm["date"], "source": nm["source"]})
     w = weather_for(s)
     if w:
         for i, (lvl, t, c) in enumerate(W.alerts(w["today"])):
@@ -239,8 +503,9 @@ def _alerts(site_id):
     order = {"urgent": 0, "attention": 1, "info": 2}
     out.sort(key=lambda a: a["date"], reverse=True)
     out.sort(key=lambda a: order[a["niveau"]])
+    lus = DB.read_ids()
     for a in out:
-        a["lu"] = a["id"] in STATE["read"]
+        a["lu"] = a["id"] in lus
         a["site"] = site_id
         a["site_nom"] = s["nom"]
     return out
@@ -248,19 +513,19 @@ def _alerts(site_id):
 
 @app.get("/api/sites/{site_id}/alerts")
 def get_alerts(site_id: str):
-    site_or_404(site_id)
     return _alerts(site_id)
 
 
 @app.post("/api/alerts/{alert_id}/read")
 def read_alert(alert_id: str):
-    STATE["read"].add(alert_id)
+    DB.read(alert_id)
     return {"ok": True}
 
 
 @app.post("/api/sites/{site_id}/alerts/read-all")
 def read_all(site_id: str):
-    STATE["read"].update(a["id"] for a in _alerts(site_id))
+    for a in _alerts(site_id):
+        DB.read(a["id"])
     return {"ok": True}
 
 
@@ -285,30 +550,91 @@ def add_device(site_id: str, body: NewDevice):
     x0, y0, x1, y1 = z["rect"]
     devs.append({"id": ident, "type": body.type, "label": ident.replace("_", " ").title(), "zone": z["id"],
                  "pos": ((x0 + x1) / 2, (y0 + y1) / 2), "seen": 10_000})
+    DB.log(site_id, "Responsable HSE", "appareil_ajoute", ident)
     return {"id": ident, "key": "sai_" + secrets.token_urlsafe(18)}
 
 
+# ------------------------------------------------------------------ Routes : vision (caméras et constats)
 @app.post("/api/sites/{site_id}/vision/ppe")
 async def vision_ppe(site_id: str, file: UploadFile | None = File(None)):
-    import ppe
+    """Casques sur une photo. L'image est analysée en mémoire puis effacée : seuls les comptages sont gardés."""
     from PIL import Image
+
+    from safeai import ppe
     site_or_404(site_id)
     raw = await file.read() if file else (ROOT / "assets" / "demo_chantier.png").read_bytes()
     img = Image.open(io.BytesIO(raw)).convert("RGB")
+    del raw
     img.thumbnail((1400, 1400))
     try:
         dets = ppe.detect(img)
     except ImportError:
-        raise HTTPException(503, "Module vision non installé : pip install -r requirements-vision.txt")
+        raise HTTPException(503, "Module vision non installé : pip install -r requirements-vision.txt") from None
     except Exception as err:
-        raise HTTPException(503, f"Analyse indisponible ({type(err).__name__}) : connexion requise au premier lancement")
+        raise HTTPException(503, f"Analyse indisponible ({type(err).__name__}) : "
+                                 "connexion requise au premier lancement") from None
     s = ppe.summary(dets)
-    STATE["ppe"][site_id] = s["sans_casque"]
+    DB.add_constat(site_id, s["avec_casque"] + s["sans_casque"], s["avec_casque"], s["sans_casque"],
+                   "photo envoyée" if file else "photo de démonstration")
     buf = io.BytesIO()
     ppe.annotate(img, dets).save(buf, "JPEG", quality=85)
-    import base64
+    img.close()
     return s | {"image": "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode(),
+                "image_conservee": False,
                 "detections": [{"label": d.label, "conf": round(d.conf, 2), "missing": d.missing} for d in dets]}
+
+
+@app.get("/api/sites/{site_id}/constats")
+def get_constats(site_id: str):
+    site_or_404(site_id)
+    return DB.constats(site_id)
+
+
+# ------------------------------------------------------------------ Routes : rapports et impact
+def report_data(site_id):
+    s, f, scores, plan, jour, rows, ms = plan_for(site_id)
+    nms = DB.near_misses(site_id)
+    traites = [n for n in nms if n["statut"] == "traite"]
+    delais = [(datetime.fromisoformat(n["traite_le"]) - datetime.fromisoformat(n["date"])).total_seconds() / 3600
+              for n in traites if n["traite_le"]]
+    hist = {r["jour"]: r["n"] for r in DB.done_history(site_id, 14)}
+    jours = [(datetime.now() - timedelta(days=13 - i)).date().isoformat() for i in range(14)]
+    briefs = DB.briefings(site_id)
+    jours_brief = {b["jour"] for b in briefs}
+    pts = points(s)
+    corriges = sum(1 for r in rows if r["fait"] and r["constat"])
+    a_corriger = sum(1 for r in rows if r["constat"])
+    return {
+        "chantier": s["nom"], "date": today(),
+        "plan": {"referentiel": len(CATALOGUE), "possibles": len(rows), "du_jour": len(jour),
+                 "faites_du_jour": sum(r["fait"] for r in rows if r["aujourdhui"]),
+                 "obligatoires": sum(r["obligatoire"] for r in rows), "calcule_en_ms": ms,
+                 "valide": DB.validation(site_id)},
+        "protections": {"constatees": a_corriger, "corrigees": corriges,
+                        "points_danger": sum(p["status"] == "danger" for p in pts), "points": len(pts)},
+        "presque_accidents": {"total": len(nms), "traites": len(traites),
+                              "en_cours": sum(n["statut"] != "traite" for n in nms),
+                              "delai_moyen_h": round(sum(delais) / len(delais), 1) if delais else None},
+        "briefings": {"jours": len(jours_brief), "aujourdhui": today() in jours_brief, "total": len(briefs)},
+        "temps_hse": {"minutes_par_plan": MINUTES_HSE_PAR_PLAN, "plans": len(jours_brief | ({today()} if DB.validation(site_id) else set())),
+                      "hypothese": True},
+        "historique": [{"jour": j, "mesures": hist.get(j, 0), "briefing": j in jours_brief} for j in jours],
+        "journal": DB.journal(site_id, 30),
+        "scores": scores,
+    }
+
+
+@app.get("/api/sites/{site_id}/report")
+def get_report(site_id: str):
+    return report_data(site_id)
+
+
+@app.get("/api/sites/{site_id}/report.pdf")
+def report_pdf(site_id: str):
+    from safeai.pdf_export import report_pdf as make_pdf
+    pdf = make_pdf(report_data(site_id))
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="rapport_{site_id}_{today()}.pdf"'})
 
 
 @app.get("/api/portfolio")
@@ -335,6 +661,7 @@ if DIST.exists():
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
         f = DIST / path
-        if path and f.is_file():
+        if path and f.is_file() and DIST in f.resolve().parents:
             return FileResponse(f)
         return FileResponse(DIST / "index.html")
+

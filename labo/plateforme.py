@@ -1,12 +1,19 @@
 """
-SafeAI : plateforme de prévention des risques chantier.
-Lancer :  python -m streamlit run plateforme.py   (ou : bash scripts/start.sh)
+SafeAI · labo expert (Streamlit) : import de données réelles et réglage du modèle.
+L'application principale est l'interface web (api/ + web/).
+Lancer depuis la racine du dépôt :  python -m streamlit run labo/plateforme.py
 """
-import streamlit as st
+import sys
+from pathlib import Path
 
-import safeai_ui as UI
-import site_pages as SP
-from expert import expert_page
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import streamlit as st  # noqa: E402
+
+import safeai_ui as UI  # noqa: E402
+import site_pages as SP  # noqa: E402
+from expert import expert_page  # noqa: E402
 
 st.set_page_config(page_title="SafeAI", page_icon="assets/logo.png", layout="wide")
 UI.apply_theme()

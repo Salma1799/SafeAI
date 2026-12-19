@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-import risk_engine as R
-from train_model import generate_data
+from safeai import risk_engine as R
+from safeai.train_model import generate_data
 
 
 # ------------------------------------------------------------------ Outils

@@ -15,6 +15,7 @@ interface Ctx {
   points: Point[];
   alerts: Alert[];
   refresh: () => Promise<void>;
+  reloadSites: () => Promise<void>;
   voice: boolean;
   setVoice: (v: boolean) => void;
 }
@@ -53,10 +54,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAlerts(a);
   }, [siteId]);
 
+  const reloadSites = useCallback(async () => { setSites(await api.sites()); }, []);
   useEffect(() => {
     if (!user) return;
-    api.sites().then(setSites).catch(() => undefined);
-  }, [user]);
+    reloadSites().catch(() => undefined);
+  }, [user, reloadSites]);
 
   useEffect(() => {
     if (!user) return;
@@ -82,7 +84,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     logout: () => { setUser(null); save("safeai.user", null); },
     sites, siteId,
     setSiteId: (id) => { setSiteIdState(id); save("safeai.site", id); },
-    site, points, alerts, refresh, voice,
+    site, points, alerts, refresh, reloadSites, voice,
     setVoice: (v) => { setVoiceState(v); save("safeai.voice", v); if (v) speak("Voix activée. Les alertes urgentes seront lues."); },
   };
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;

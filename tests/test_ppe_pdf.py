@@ -1,8 +1,8 @@
 from PIL import Image
 
-import ppe
-from pdf_export import plan_pdf
-from prevention import Site, briefing, build_plan
+from safeai import ppe
+from safeai.pdf_export import plan_pdf
+from safeai.prevention import Site, briefing, build_plan
 
 
 def test_parse_garde_les_casques_et_les_tetes_nues():

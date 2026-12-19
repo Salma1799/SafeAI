@@ -16,12 +16,12 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-import risk_engine as R
-import weather as W
-from prevention import CATALOGUE, QUADRANTS, Site, briefing, build_plan
-from train_model import REGIONS, ZONES, generate_data
+from safeai import risk_engine as R
+from safeai import weather as W
+from safeai.prevention import CATALOGUE, QUADRANTS, Site, briefing, build_plan
+from safeai.train_model import REGIONS, ZONES, generate_data
 
-ASSETS = Path(__file__).parent / "assets"
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
 LOGO = ASSETS / "logo.png"
 LOGO_LIGHT = ASSETS / "logo_light.png"
 SIDEBAR = "#0B1F3A"

@@ -9,7 +9,7 @@ z = hauteur.
 """
 from datetime import datetime, timedelta
 
-from prevention import Site
+from safeai.prevention import Site
 
 STATUS = {
     "securise": "Sécurisé",

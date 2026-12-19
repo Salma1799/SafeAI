@@ -1,0 +1,22 @@
+[project]
+name = "safeai"
+version = "2.0.0"
+description = "Jumeau numérique et plan de prévention des chantiers (Hackathon AI for Impact, Lenovo × Enactus Morocco)"
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 145
+target-version = "py310"
+extend-exclude = ["web", "labo"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = ["S101", "S311", "B008", "B905", "E731"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B"]
+"safeai/vision.py" = ["B007", "B904"]
+"safeai/train_model.py" = ["B007"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

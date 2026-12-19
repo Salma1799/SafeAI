@@ -99,7 +99,7 @@ def annotate(img, predictions):
         draw.rectangle(b, outline="#f43f36", width=max(3, img.width//200))
         x, y = b[0], max(0, b[1]-18)
         draw.rectangle((x, y, min(img.width-1, x+74), y+16), fill="#81211d")
-        draw.text((x+4, y+2), f"A verifier", fill="white")
+        draw.text((x+4, y+2), "A verifier", fill="white")
     return out
 
 

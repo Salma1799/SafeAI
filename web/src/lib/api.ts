@@ -7,7 +7,9 @@ export interface SiteDetail {
   building: { x: number; y: number; w: number; d: number; floors: number; built: number; pit?: number };
   crane: { x: number; y: number; h: number; jib: number; angle: number } | null;
   fiche: { etages: number; effectif: number; sous_traitants: number; engins: number; phases: string[]; temp_max: number;
-    vent_max: number; quasi_accidents_7j: number; non_conformites: number; casques_manquants: number };
+    vent_max: number; quasi_accidents_7j: number; non_conformites: number; casques_manquants: number; echafaudages: boolean;
+    tremies: boolean; profondeur_fouille: number; travaux_electriques: boolean; travail_nuit: boolean };
+  fiche_saisie: FicheInput & { nom: string }; region: string;
   scores: Record<string, number>; zones: Zone[]; counts: Record<Status, number>;
 }
 export interface Point {
@@ -15,15 +17,47 @@ export interface Point {
   status_label: string; title: string; description: string; advice: string; mesure: string; source: string; observed_at: string;
 }
 export interface PointDetail extends Point {
-  mesure_detail: { code: string; mesure: string; risque: string; obligatoire: boolean; responsable: string } | null;
+  mesure_detail: { code: string; mesure: string; risque: string; obligatoire: boolean; responsable: string; darija: Consigne } | null;
   history: { date: string; status: Status }[];
 }
 export interface PlanRow {
   rang: number; code: string; mesure: string; risque: string; priorite: string; quadrant: number; criticite: number;
   gravite: string; cout: string; cout_niveau: number; ordre_grandeur: string; obligatoire: boolean; responsable: string;
-  zone: string; fait: boolean;
+  zone: string; fait: boolean; probabilite: number; equipes: string[]; reference: string; constat: string; aujourdhui: boolean;
 }
-export interface Plan { rows: PlanRow[]; quadrants: { nom: string; sous_titre: string }[]; briefing: string; scores: Record<string, number>; catalogue: number }
+export interface Validation { site: string; jour: string; par: string; commentaire: string; codes: string[]; a: string }
+export interface Plan {
+  rows: PlanRow[]; quadrants: { nom: string; sous_titre: string }[]; briefing: string; scores: Record<string, number>;
+  catalogue: number; possibles: number; du_jour: string[]; objectif_du_jour: number; validation: Validation | null; calcule_en_ms: number;
+}
+export interface FicheInput {
+  nom: string; ville: string; region: string; adresse: string; nb_etages: number; effectif: number; nb_sous_traitants: number;
+  phases: string[]; echafaudages: boolean; tremies: boolean; profondeur_fouille: number; travaux_electriques: boolean;
+  travail_nuit: boolean; nb_engins: number; quasi_accidents_7j: number; taux_non_conformite: number;
+}
+export interface Consigne { code: string; latin: string; arabe: string }
+export interface Briefing {
+  consignes: Consigne[]; latin: string; arabe: string; francais: string; source: string; llm?: string; llm_disponible: boolean;
+  equipes: { id: string; nom: string; consignes: Consigne[]; latin: string; arabe: string }[];
+  envoyes: { equipe: string; canal: string; a: string }[]; chantier: string; mesures: PlanRow[];
+}
+export interface NearMiss {
+  id: number; site: string; date: string; zone: string; categorie: string; description: string; gravite: number; source: string;
+  statut: "signale" | "analyse" | "traite"; cause: string; action: string; mesure: string; cree_le: string; traite_le: string | null;
+}
+export interface Report {
+  chantier: string; date: string;
+  plan: { referentiel: number; possibles: number; du_jour: number; faites_du_jour: number; obligatoires: number; calcule_en_ms: number; valide: Validation | null };
+  protections: { constatees: number; corrigees: number; points_danger: number; points: number };
+  presque_accidents: { total: number; traites: number; en_cours: number; delai_moyen_h: number | null };
+  briefings: { jours: number; aujourdhui: boolean; total: number };
+  temps_hse: { minutes_par_plan: number; plans: number; hypothese: boolean };
+  historique: { jour: string; mesures: number; briefing: boolean }[];
+  journal: { id: number; a: string; acteur: string; action: string; detail: string }[];
+  scores: Record<string, number>;
+}
+export interface Constat { id: number; a: string; personnes: number; avec_casque: number; sans_casque: number; source: string }
+export interface Health { ok: boolean; version: string; hors_ligne: boolean; llm_darija: boolean; images_conservees: boolean; referentiel: number }
 export interface Alert {
   id: string; niveau: "urgent" | "attention" | "info"; type: string; point: number | null; titre: string; texte: string;
   conseil: string; lieu: string; date: string; source: string; lu: boolean; site: string; site_nom: string;
@@ -65,12 +99,28 @@ export const api = {
     req<{ id: string; key: string }>(`/api/sites/${id}/devices`, { method: "POST", body: JSON.stringify(body) }),
   portfolio: () => req<{ top: { chantier: string; risque: number; incidents: number }[]; importance: { facteur: string; poids: number }[];
     zones: { zone: string; risque: number }[]; auc: number; n: number }>("/api/portfolio"),
+  health: () => req<Health>("/api/health"),
+  createSite: (b: FicheInput) => req<{ id: string }>("/api/sites", { method: "POST", body: JSON.stringify(b) }),
+  updateFiche: (id: string, b: FicheInput) => req<{ ok: boolean }>(`/api/sites/${id}/fiche`, { method: "PUT", body: JSON.stringify(b) }),
+  validate: (id: string, par: string, commentaire: string) =>
+    req<Validation>(`/api/sites/${id}/plan/validate`, { method: "POST", body: JSON.stringify({ par, commentaire }) }),
+  unvalidate: (id: string) => req(`/api/sites/${id}/plan/validate`, { method: "DELETE" }),
+  briefing: (id: string, llm = false) => req<Briefing>(`/api/sites/${id}/briefing${llm ? "?llm=true" : ""}`),
+  briefingSent: (id: string, equipe: string, canal: string) =>
+    req(`/api/sites/${id}/briefing/sent`, { method: "POST", body: JSON.stringify({ equipe, canal }) }),
+  nearMisses: (id: string) => req<NearMiss[]>(`/api/sites/${id}/near-misses`),
+  addNearMiss: (id: string, b: { zone: string; categorie: string; description: string; gravite: number; source: string; mesure: string }) =>
+    req<NearMiss>(`/api/sites/${id}/near-misses`, { method: "POST", body: JSON.stringify(b) }),
+  updateNearMiss: (nid: number, b: Partial<Pick<NearMiss, "statut" | "cause" | "action" | "mesure">>) =>
+    req<NearMiss>(`/api/near-misses/${nid}`, { method: "PATCH", body: JSON.stringify(b) }),
+  report: (id: string) => req<Report>(`/api/sites/${id}/report`),
+  constats: (id: string) => req<Constat[]>(`/api/sites/${id}/constats`),
   ppe: async (id: string, file?: File) => {
     const fd = new FormData();
     if (file) fd.append("file", file);
     const r = await fetch(`/api/sites/${id}/vision/ppe`, { method: "POST", body: fd });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail ?? "Analyse indisponible");
     return r.json() as Promise<{ avec_casque: number; sans_casque: number; taux_conformite: number | null; image: string;
-      detections: { label: string; conf: number; missing: boolean }[] }>;
+      image_conservee: boolean; detections: { label: string; conf: number; missing: boolean }[] }>;
   },
 };

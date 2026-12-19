@@ -1,54 +1,76 @@
 import clsx from "clsx";
 import {
-  BarChart3, Bell, Box, Building2, Camera, ChevronDown, ClipboardCheck, CloudSun, History, LayoutDashboard,
-  LogOut, Map, Radio, Settings, Volume2, VolumeX, X,
+  BarChart3, Bell, Box, Building2, Camera, ChevronDown, ClipboardCheck, CloudSun, Cpu, FileBarChart2, FileText, Languages,
+  LayoutDashboard, LogOut, Map, Plus, Radio, TriangleAlert, Volume2, VolumeX, X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import type { Alert } from "../lib/api";
+import type { Alert, Health } from "../lib/api";
 import { api } from "../lib/api";
 import { ago } from "../lib/status";
 import { useApp } from "../lib/store";
 import { speak } from "../lib/voice";
 import { LevelBadge } from "./ui";
 
-type NavItem = { to: string; label: string; icon: ReactNode; soon?: boolean };
+type NavItem = { to: string; label: string; icon: ReactNode };
 
 const NAV: { title?: string; items: NavItem[] }[] = [
   {
+    title: "Pilotage",
     items: [
       { to: "/", label: "Tableau de bord", icon: <LayoutDashboard size={19} /> },
-      { to: "/jumeau", label: "Jumeau numérique", icon: <Box size={19} /> },
-      { to: "/plan-chantier", label: "Plan interactif", icon: <Map size={19} /> },
+      { to: "/fiche", label: "Fiche chantier", icon: <FileText size={19} /> },
+      { to: "/prevention", label: "Plan de prévention", icon: <ClipboardCheck size={19} /> },
+      { to: "/briefing", label: "Briefing Darija", icon: <Languages size={19} /> },
     ],
   },
   {
     title: "Surveillance",
     items: [
+      { to: "/constats", label: "Caméras et constats", icon: <Camera size={19} /> },
+      { to: "/presque-accidents", label: "Presque-accidents", icon: <TriangleAlert size={19} /> },
       { to: "/alertes", label: "Alertes", icon: <Bell size={19} /> },
-      { to: "/analyse-ia", label: "Analyse IA caméras", icon: <Camera size={19} /> },
       { to: "/meteo", label: "Météo & vent", icon: <CloudSun size={19} /> },
+    ],
+  },
+  {
+    title: "Chantier",
+    items: [
+      { to: "/jumeau", label: "Jumeau numérique", icon: <Box size={19} /> },
+      { to: "/plan-chantier", label: "Plan interactif", icon: <Map size={19} /> },
+      { to: "/appareils", label: "Appareils", icon: <Radio size={19} /> },
     ],
   },
   {
     title: "Gestion",
     items: [
-      { to: "/prevention", label: "Plan de prévention", icon: <ClipboardCheck size={19} /> },
-      { to: "/appareils", label: "Caméras & appareils", icon: <Radio size={19} /> },
+      { to: "/rapports", label: "Rapports", icon: <FileBarChart2 size={19} /> },
       { to: "/portefeuille", label: "Tous les chantiers", icon: <BarChart3 size={19} /> },
     ],
   },
 ];
-const SOON: NavItem[] = [
-  { to: "#", label: "Historique", icon: <History size={19} />, soon: true },
-  { to: "#", label: "Paramètres", icon: <Settings size={19} />, soon: true },
-];
 
 const TITLES: Record<string, string> = {
-  "/": "Tableau de bord", "/jumeau": "Jumeau numérique", "/plan-chantier": "Plan interactif", "/alertes": "Alertes",
-  "/analyse-ia": "Analyse IA caméras", "/meteo": "Météo & vent", "/prevention": "Plan de prévention",
-  "/appareils": "Caméras & appareils", "/portefeuille": "Tous les chantiers",
+  "/": "Tableau de bord", "/fiche": "Fiche chantier", "/prevention": "Plan de prévention", "/briefing": "Briefing Darija",
+  "/constats": "Caméras et constats", "/presque-accidents": "Presque-accidents", "/alertes": "Alertes", "/meteo": "Météo & vent",
+  "/jumeau": "Jumeau numérique", "/plan-chantier": "Plan interactif", "/appareils": "Appareils", "/rapports": "Rapports",
+  "/portefeuille": "Tous les chantiers",
 };
+
+function OnSite() {
+  const [h, setH] = useState<Health | null>(null);
+  useEffect(() => { api.health().then(setH).catch(() => undefined); }, []);
+  return (
+    <div className="rounded-xl px-3 py-2 text-[0.78rem] leading-relaxed text-night-300">
+      <div className="flex items-center gap-2 font-semibold text-night-100">
+        <span className={clsx("h-2 w-2 rounded-full", h ? "bg-emerald-400" : "bg-night-400")} />
+        <Cpu size={14} />PC IA sur place{h?.hors_ligne ? " · hors ligne" : ""}
+      </div>
+      <div>Images effacées après analyse{h ? ` · v${h.version}` : ""}</div>
+      {h?.llm_darija && <div>LLM Darija local branché</div>}
+    </div>
+  );
+}
 
 function Sidebar() {
   const { user, logout } = useApp();
@@ -87,13 +109,7 @@ function Sidebar() {
         ))}
       </nav>
       <div className="border-t border-white/10 px-3 py-3">
-        {SOON.map((it) => (
-          <div key={it.label} className="flex items-center gap-3 rounded-xl px-3 py-2 text-[0.95rem] text-night-400">
-            {it.icon}
-            <span className="flex-1">{it.label}</span>
-            <span className="rounded-md bg-white/10 px-2 py-0.5 text-[0.7rem] font-semibold text-night-200">Bientôt</span>
-          </div>
-        ))}
+        <OnSite />
         <div className="mt-2 flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2.5">
           <div className="grid h-9 w-9 place-items-center rounded-full bg-brand-500 font-bold text-white">
             {(user?.nom ?? "R").slice(0, 1)}
@@ -140,6 +156,9 @@ function SitePicker() {
               {s.danger > 0 && <span className="chip bg-red-50 text-red-700">{s.danger}</span>}
             </button>
           ))}
+          <Link to="/fiche" onClick={() => setOpen(false)} className="mt-1 flex items-center gap-2 rounded-xl border-t border-slate-100 px-3 py-2.5 text-sm font-semibold text-brand-600 hover:bg-slate-50">
+            <Plus size={16} />Nouveau chantier
+          </Link>
         </div>
       )}
     </div>

@@ -5,13 +5,13 @@ Données SIMULÉES : le modèle démontre la méthode, pas la performance réell
 Lancer :  python train_model.py
 Sortie  :  risk_model.joblib (modèle final + seuils + métadonnées)
 """
+import joblib
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
-import lightgbm as lgb
-import joblib
-from sklearn.model_selection import GroupKFold
-from sklearn.metrics import roc_auc_score, brier_score_loss
 from sklearn.calibration import calibration_curve
+from sklearn.metrics import brier_score_loss, roc_auc_score
+from sklearn.model_selection import GroupKFold
 
 SEED = 42
 REGIONS = ["casablanca", "bouskoura", "rabat", "tanger"]

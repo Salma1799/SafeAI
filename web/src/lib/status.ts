@@ -40,3 +40,25 @@ export function ago(iso: string) {
 }
 
 export const fmtFloor = (f: number) => (f === 0 ? "Sol" : `R+${f}`);
+
+export const EQUIPE_LABEL: Record<string, string> = {
+  tous: "Tout le monde", coffreurs: "Coffreurs et maçons", ferrailleurs: "Ferrailleurs", levage: "Grutier et élingueurs",
+  engins: "Conducteurs d'engins", electriciens: "Électriciens", echafaudeurs: "Échafaudeurs", terrassiers: "Terrassiers",
+};
+
+export const NM_STATUT: Record<string, { label: string; cls: string }> = {
+  signale: { label: "Signalé", cls: "bg-red-50 text-red-700" },
+  analyse: { label: "En analyse", cls: "bg-amber-50 text-amber-700" },
+  traite: { label: "Traité", cls: "bg-emerald-50 text-emerald-700" },
+};
+
+export const COST_CLS: Record<string, string> = {
+  Faible: "bg-emerald-50 text-emerald-700", Moyen: "bg-amber-50 text-amber-700", Élevé: "bg-red-50 text-red-700",
+};
+
+export const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+export const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+export const fmtDate = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getDate()} ${MOIS[d.getMonth()].slice(0, 4)}. · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};

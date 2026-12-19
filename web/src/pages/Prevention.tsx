@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Download, MessageCircle, Volume2 } from "lucide-react";
+import { BadgeCheck, Download, MessageCircle, ShieldCheck, Undo2, Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { Card, PageHeader, Skeleton } from "../components/ui";
@@ -27,12 +27,62 @@ function Quadrant({ i, plan, onToggle }: { i: number; plan: Plan; onToggle: (r: 
               <div className={clsx("text-[0.9rem] leading-snug", r.fait ? "text-slate-400 line-through" : "font-medium text-slate-800")}>
                 {r.mesure}{r.obligatoire && <span className="chip ml-1.5 bg-night-50 px-1.5 text-[0.65rem] text-night-700">Obligatoire</span>}
               </div>
-              <div className="text-xs text-slate-500">{r.responsable} · {r.ordre_grandeur}</div>
+              <div className="text-xs text-slate-500">{r.responsable} · {r.ordre_grandeur}{r.aujourdhui && <b className="ml-1 text-brand-600">· du jour</b>}</div>
             </div>
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+function Funnel({ plan }: { plan: Plan }) {
+  const steps = [
+    { n: plan.catalogue, l: "mesures au référentiel", s: "règles écrites, sans IA" },
+    { n: plan.possibles, l: "mesures possibles", s: "sur ce chantier" },
+    { n: plan.du_jour.length, l: "à faire aujourd'hui", s: "urgent et peu coûteux d'abord" },
+  ];
+  return (
+    <div className="card mb-5 grid gap-3 p-4 md:grid-cols-3">
+      {steps.map((st, i) => (
+        <div key={i} className={clsx("rounded-xl p-4", i === 2 ? "border-2 border-site-400 bg-site-50" : "bg-slate-50")}>
+          <div className={clsx("font-display text-4xl font-extrabold", i === 2 ? "text-night-600" : "text-slate-700")}>{st.n}</div>
+          <div className="mt-1 font-semibold text-slate-800">{st.l}</div>
+          <div className="text-xs text-slate-500">{st.s}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ValidationCard({ plan, siteId, onChange }: { plan: Plan; siteId: string; onChange: () => void }) {
+  const { user } = useApp();
+  const [par, setPar] = useState(user?.nom ?? "");
+  const [com, setCom] = useState("");
+  const v = plan.validation;
+  const today = plan.du_jour.map((c) => plan.rows.find((r) => r.code === c)!).filter(Boolean);
+  return (
+    <Card title="Plan du jour" subtitle="L'IA propose, le responsable HSE décide"
+      actions={v ? <span className="chip bg-emerald-50 text-emerald-700"><BadgeCheck size={14} />Validé</span> : <span className="chip bg-amber-50 text-amber-700">À valider</span>}>
+      <ol className="space-y-1.5 text-sm">
+        {today.map((r, i) => (
+          <li key={r.code} className="flex gap-2"><span className="w-4 text-slate-400">{i + 1}.</span>
+            <span className={r.fait ? "text-slate-400 line-through" : "text-slate-800"}>{r.mesure}</span></li>
+        ))}
+      </ol>
+      {v ? (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
+          <span><ShieldCheck size={15} className="mr-1 inline" />Validé par <b>{v.par}</b> à {v.a.slice(11, 16)}{v.commentaire && ` · « ${v.commentaire} »`}</span>
+          <button onClick={async () => { await api.unvalidate(siteId); onChange(); }} className="btn-ghost py-1"><Undo2 size={14} />Annuler</button>
+        </div>
+      ) : (
+        <form className="mt-4 grid gap-2" onSubmit={async (e) => { e.preventDefault(); await api.validate(siteId, par, com); onChange(); }}>
+          <input value={par} onChange={(e) => setPar(e.target.value)} placeholder="Nom du responsable HSE" required minLength={2} />
+          <input value={com} onChange={(e) => setCom(e.target.value)} placeholder="Commentaire (facultatif)" />
+          <button className="btn-dark"><BadgeCheck size={16} />Valider le plan du jour</button>
+        </form>
+      )}
+    </Card>
   );
 }
 
@@ -54,11 +104,12 @@ export default function Prevention() {
 
   return (
     <div>
-      <PageHeader title="Plan de prévention" subtitle={`${site.nom} · ${plan.rows.length} mesures retenues sur ${plan.catalogue} · urgent et peu coûteux d'abord`}
+      <PageHeader title="Plan de prévention" subtitle={`${site.nom} · ${plan.possibles} mesures possibles, ${plan.du_jour.length} à faire aujourd'hui · calculé en ${plan.calcule_en_ms} ms`}
         actions={<>
           <a href={`/api/sites/${siteId}/plan.pdf`} className="btn-primary"><Download size={16} />PDF à signer</a>
           <a href={`https://wa.me/?text=${encodeURIComponent(plan.briefing)}`} target="_blank" rel="noreferrer" className="btn-ghost"><MessageCircle size={16} />WhatsApp</a>
         </>} />
+      <Funnel plan={plan} />
       <div className="mb-5 card flex flex-wrap items-center gap-4 p-4">
         <div className="flex-1">
           <div className="flex justify-between text-sm"><span className="font-semibold text-slate-700">Avancement du plan</span><span className="text-slate-500">{done} / {plan.rows.length} mesures faites</span></div>
@@ -71,6 +122,7 @@ export default function Prevention() {
           {[0, 1, 2, 3].map((i) => <Quadrant key={i} i={i} plan={plan} onToggle={toggle} />)}
         </div>
         <div className="space-y-5">
+          <ValidationCard plan={plan} siteId={siteId} onChange={load} />
           <Card title="Matrice criticité × coût" subtitle="Chaque bulle regroupe des mesures · survolez pour les lire">
             <div className="h-72">
               <ResponsiveContainer>

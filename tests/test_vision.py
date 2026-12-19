@@ -7,7 +7,8 @@ from unittest.mock import MagicMock, Mock, patch
 
 from PIL import Image
 
-from vision import MODEL_ID, annotate, boxes, open_image, run_model, vision_tab
+from safeai.vision import MODEL_ID, annotate, boxes, open_image, run_model, vision_tab
+
 
 def prediction(label="Missing Guardrail", confidence=.73, x=50):
     return dict(x=x,y=50,width=30,height=18,confidence=confidence,**{"class":label})
@@ -61,8 +62,8 @@ class VisionTests(unittest.TestCase):
                                ([((35, 41, 65, 59), .73)], "warning")):
             st = MagicMock()
             st.radio.return_value = "Exemple public"
-            with patch("vision.sample_bytes",return_value=data.getvalue()):
-                with patch("vision.run_model",side_effect=result if isinstance(result,Exception) else None,
+            with patch("safeai.vision.sample_bytes",return_value=data.getvalue()):
+                with patch("safeai.vision.run_model",side_effect=result if isinstance(result,Exception) else None,
                            return_value=result):
                     vision_tab(st)
             getattr(st, ui_call).assert_called_once()
