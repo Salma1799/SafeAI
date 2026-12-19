@@ -81,10 +81,10 @@ export default function FicheChantier() {
             <button onClick={() => setMode("new")} className={clsx("rounded-lg px-3 py-1.5 text-sm font-semibold", mode === "new" ? "bg-night-900 text-white" : "text-slate-600")}><Plus size={15} className="mr-1 inline" />Nouveau chantier</button>
           </div>
         } />
-      <form onSubmit={submit} className="grid gap-5 xl:grid-cols-[1.3fr_1fr]">
+      <form onSubmit={submit} className="grid grid-cols-1 gap-5 xl:grid-cols-[1.3fr_1fr]">
         <div className="grid content-start gap-5">
           <Card title="Le chantier">
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field label="Nom"><input required minLength={2} className="mt-1.5 w-full" value={f.nom} onChange={(e) => set("nom", e.target.value)} placeholder="Résidence Al Amal" /></Field>
               <Field label="Adresse"><input className="mt-1.5 w-full" value={f.adresse} onChange={(e) => set("adresse", e.target.value)} placeholder="Hay Hassani" /></Field>
               <Field label="Ville"><input className="mt-1.5 w-full" value={f.ville} onChange={(e) => set("ville", e.target.value)} /></Field>
@@ -93,7 +93,7 @@ export default function FicheChantier() {
             </div>
           </Card>
           <Card title="Les travaux" subtitle="Cochez tout ce qui se fait en ce moment">
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               {PHASES.map((p) => {
                 const on = f.phases.includes(p.id);
                 return (
@@ -104,12 +104,12 @@ export default function FicheChantier() {
                 );
               })}
             </div>
-            <div className="mt-4 grid gap-4 md:grid-cols-3">
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
               <Field label="Étages (R+)"><Num v={f.nb_etages} on={(n) => set("nb_etages", n)} max={60} /></Field>
               <Field label="Engins"><Num v={f.nb_engins} on={(n) => set("nb_engins", n)} max={100} /></Field>
               {hasFouille && <Field label="Profondeur de fouille (m)"><Num v={f.profondeur_fouille} on={(n) => set("profondeur_fouille", n)} max={40} step={0.1} /></Field>}
             </div>
-            <div className="mt-4 grid gap-2 md:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-2 md:grid-cols-2">
               <Toggle v={f.echafaudages} on={(b) => set("echafaudages", b)} label="Échafaudages" />
               <Toggle v={f.tremies} on={(b) => set("tremies", b)} label="Trémies (trous dans les dalles)" />
               <Toggle v={f.travaux_electriques} on={(b) => set("travaux_electriques", b)} label="Travaux électriques" />
@@ -120,14 +120,14 @@ export default function FicheChantier() {
         </div>
         <div className="grid content-start gap-5">
           <Card title="Les équipes">
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field label="Ouvriers sur le chantier"><Num v={f.effectif} on={(n) => set("effectif", n)} min={1} max={2000} /></Field>
               <Field label="Sous-traitants"><Num v={f.nb_sous_traitants} on={(n) => set("nb_sous_traitants", n)} max={50} /></Field>
               <Field label="Nouveaux ouvriers cette semaine" hint="Accueil sécurité et EPI dès le premier jour"><Num v={f.nouveaux_ouvriers} on={(n) => set("nouveaux_ouvriers", n)} max={500} /></Field>
             </div>
           </Card>
           <Card title="L'historique récent" subtitle="Ce qui fait monter la probabilité dans le modèle">
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field label="Presque-accidents (7 jours)"><Num v={f.quasi_accidents_7j} on={(n) => set("quasi_accidents_7j", n)} max={100} /></Field>
               <Field label="Non-conformités (%)" hint="Écarts relevés au dernier audit"><Num v={f.taux_non_conformite} on={(n) => set("taux_non_conformite", n)} max={100} /></Field>
             </div>

@@ -15,6 +15,7 @@ const TABS: { key: string; label: string; test: (a: Alert) => boolean }[] = [
   { key: "hauteur", label: "Chutes de hauteur", test: (a) => ["tremie", "rive", "echafaudage"].includes(a.type) },
   { key: "levage", label: "Levage et engins", test: (a) => ["levage", "circulation", "fouille"].includes(a.type) },
   { key: "epi", label: "EPI", test: (a) => a.type === "epi" },
+  { key: "pa", label: "Presque-accidents", test: (a) => a.type === "presque_accident" },
   { key: "meteo", label: "Météo", test: (a) => a.type === "meteo" },
 ];
 

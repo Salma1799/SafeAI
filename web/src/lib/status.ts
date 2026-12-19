@@ -14,7 +14,7 @@ export const ZONE_LABEL: Record<string, string> = {
 
 export const KIND_LABEL: Record<string, string> = {
   tremie: "Trémie", rive: "Bord de dalle", echafaudage: "Échafaudage", levage: "Levage", electricite: "Électricité",
-  epi: "EPI", circulation: "Circulation", fouille: "Fouille", meteo: "Météo",
+  epi: "EPI", circulation: "Circulation", fouille: "Fouille", meteo: "Météo", presque_accident: "Presque-accident",
 };
 
 export const QUAD_STYLE = [

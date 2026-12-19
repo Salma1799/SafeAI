@@ -65,7 +65,7 @@ export default function BriefingPage() {
         </div>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[260px_1fr_1.1fr]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[260px_1fr_1.1fr]">
         <Card title="Équipes" pad={false}>
           <ul className="p-2">
             {[{ id: "tous", nom: "Tout le chantier", n: b.consignes.length }, ...b.equipes.map((e) => ({ id: e.id, nom: e.nom, n: e.consignes.length }))].map((e) => (

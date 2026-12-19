@@ -51,7 +51,7 @@ export default function Twin() {
         </div>
 
         <div className="absolute bottom-4 left-4 z-30 w-72 rounded-2xl border border-white/60 bg-white/90 p-4 shadow-lift backdrop-blur">
-          <div className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800"><Layers size={16} />Risque du jour par zone</div>
+          <div className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800"><Layers size={16} />Indice de risque par zone (modèle)</div>
           {site.zones.map((z) => {
             const r = riskLevel(z.score);
             return (

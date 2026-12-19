@@ -42,7 +42,7 @@ export default function Reports() {
         <StatCard label="Temps HSE gagné" value={`≈ ${Math.round((t.plans * t.minutes_par_plan) / 60 * 10) / 10}`} unit="h" icon={<Clock size={19} />} tone="#c98a00"
           sub={`hypothèse : ${t.minutes_par_plan} min par plan, mesurée pendant le pilote`} />
       </div>
-      <div className="mt-5 grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[1.4fr_1fr]">
         <Card title="Mesures faites par jour" subtitle="14 derniers jours · les jours avec briefing sont en bleu foncé">
           <div className="h-64">
             <ResponsiveContainer>
@@ -73,7 +73,7 @@ export default function Reports() {
         </Card>
       </div>
       <Card className="mt-5" title="Journal d'audit" subtitle="Qui a fait quoi, quand · enregistré sur le PC du chantier">
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="border-b border-slate-100 text-left text-[0.72rem] font-bold uppercase tracking-wider text-slate-400"><th className="py-2">Date</th><th>Qui</th><th>Action</th><th>Détail</th></tr></thead>
           <tbody className="divide-y divide-slate-100">
             {r.journal.slice(0, 15).map((j) => (
@@ -81,7 +81,7 @@ export default function Reports() {
             ))}
             {r.journal.length === 0 && <tr><td colSpan={4} className="py-4 text-center text-slate-400">Rien encore aujourd'hui : cochez une mesure ou validez le plan.</td></tr>}
           </tbody>
-        </table>
+        </table></div>
       </Card>
     </div>
   );

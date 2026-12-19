@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS constats_ia (id INTEGER PRIMARY KEY AUTOINCREMENT, si
 CREATE TABLE IF NOT EXISTS verifications (site TEXT, point INTEGER, verdict TEXT, par TEXT, a TEXT,
     PRIMARY KEY (site, point));
 CREATE TABLE IF NOT EXISTS quiz (site TEXT, jour TEXT, equipe TEXT, code TEXT, juste INTEGER, a TEXT);
+CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, email TEXT, cree_le TEXT, expire_le TEXT);
 CREATE TABLE IF NOT EXISTS alertes_lues (id TEXT PRIMARY KEY, a TEXT);
 CREATE TABLE IF NOT EXISTS chantiers (id TEXT PRIMARY KEY, data TEXT, cree_le TEXT);
 CREATE TABLE IF NOT EXISTS journal (id INTEGER PRIMARY KEY AUTOINCREMENT, a TEXT, site TEXT, acteur TEXT,
@@ -197,6 +198,18 @@ class Store:
 
     def read_ids(self):
         return {r["id"] for r in self._all("SELECT id FROM alertes_lues")}
+
+    # ------------------------------------------------------------ sessions
+    def new_session(self, token, email, heures=12):
+        self._x("INSERT INTO sessions VALUES (?,?,?,?)",
+                (token, email, now(), (datetime.now() + timedelta(hours=heures)).isoformat(timespec="seconds")))
+
+    def session(self, token):
+        r = self._all("SELECT * FROM sessions WHERE token=? AND expire_le>?", (token or "", now()))
+        return r[0] if r else None
+
+    def end_session(self, token):
+        self._x("DELETE FROM sessions WHERE token=?", (token or "",))
 
     # ------------------------------------------------------------ chantiers créés
     def save_site(self, sid, data):

@@ -54,6 +54,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAlerts(a);
   }, [siteId]);
 
+  // Session : vérifiée au démarrage, et fermée si l'API répond 401 (serveur redémarré, session expirée).
+  useEffect(() => {
+    const out = () => { setUser(null); save("safeai.user", null); };
+    window.addEventListener("safeai:session-expiree", out);
+    if (user) api.me().catch(() => undefined);
+    return () => window.removeEventListener("safeai:session-expiree", out);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const reloadSites = useCallback(async () => { setSites(await api.sites()); }, []);
   useEffect(() => {
     if (!user) return;
@@ -81,7 +89,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value: Ctx = {
     user,
     login: (u) => { setUser(u); save("safeai.user", u); },
-    logout: () => { setUser(null); save("safeai.user", null); },
+    logout: () => { api.logout().catch(() => undefined); setUser(null); save("safeai.user", null); },
     sites, siteId,
     setSiteId: (id) => { setSiteIdState(id); save("safeai.site", id); },
     site, points, alerts, refresh, reloadSites, voice,

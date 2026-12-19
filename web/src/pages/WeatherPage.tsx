@@ -26,7 +26,7 @@ export default function WeatherPage() {
         <StatCard label="Risque de pluie" value={Math.round(t.pluie_proba)} unit="%" sub="sols glissants, fouilles" icon={<CloudRain size={19} />} tone="#2f528a" pct={t.pluie_proba} />
         <StatCard label="Effet sur le plan" value={w.alerts?.length ?? 0} unit="alerte(s)" sub={w.alerts?.[0]?.titre ?? "Conditions normales"} icon={<Wind size={19} />} tone="#e30613" />
       </div>
-      <div className="mt-5 grid gap-5 xl:grid-cols-[1.6fr_1fr]">
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Card title="Aujourd'hui, heure par heure" subtitle="Température et rafales · la ligne rouge est le seuil d'arrêt de la grue">
           <div className="h-72">
             <ResponsiveContainer>

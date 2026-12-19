@@ -21,7 +21,7 @@ export function Card({ title, subtitle, actions, children, className, pad = true
   return (
     <section className={clsx("card", className)}>
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-3 px-5 pt-4">
+        <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5 px-5 pt-4">
           <div>
             {title && <h2 className="text-[1.02rem]">{title}</h2>}
             {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}

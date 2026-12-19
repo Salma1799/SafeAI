@@ -91,7 +91,8 @@ export interface Weather {
 export interface Device { id: string; type: string; label: string; zone: string; pos: [number, number]; seen: number; online: boolean; last_seen: string }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...init });
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, credentials: "same-origin", ...init });
+  if (r.status === 401 && path !== "/api/auth/login") window.dispatchEvent(new Event("safeai:session-expiree"));
   if (!r.ok) {
     let msg = r.statusText;
     try { msg = (await r.json()).detail ?? msg; } catch { /* réponse non JSON */ }
@@ -103,6 +104,8 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   login: (email: string, password: string) =>
     req<{ token: string; user: { email: string; nom: string; entreprise: string } }>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+  me: () => req<{ user: { email: string; nom: string; entreprise: string } }>("/api/auth/me"),
+  logout: () => req("/api/auth/logout", { method: "POST" }),
   sites: () => req<SiteSummary[]>("/api/sites"),
   site: (id: string) => req<SiteDetail>(`/api/sites/${id}`),
   points: (id: string) => req<Point[]>(`/api/sites/${id}/points`),
@@ -143,7 +146,8 @@ export const api = {
   ppe: async (id: string, file?: Blob, source?: string) => {
     const fd = new FormData();
     if (file) fd.append("file", file, "image.jpg");
-    const r = await fetch(`/api/sites/${id}/vision/ppe${source ? `?source=${encodeURIComponent(source)}` : ""}`, { method: "POST", body: fd });
+    const r = await fetch(`/api/sites/${id}/vision/ppe${source ? `?source=${encodeURIComponent(source)}` : ""}`, { method: "POST", body: fd, credentials: "same-origin" });
+    if (r.status === 401) window.dispatchEvent(new Event("safeai:session-expiree"));
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail ?? "Analyse indisponible");
     return r.json() as Promise<{ avec_casque: number; sans_casque: number; avec_gilet: number; sans_gilet: number; personnes: number;
       taux_conformite: number | null; image: string; image_conservee: boolean; temps_ms: number; modele: string;

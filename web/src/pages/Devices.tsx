@@ -23,7 +23,7 @@ export default function Devices() {
 
   return (
     <div>
-      <PageHeader title="Caméras & appareils" subtitle="Les appareils qui envoient des images et des mesures à SafeAI"
+      <PageHeader title="Appareils" subtitle="Les appareils qui envoient des images et des mesures à SafeAI"
         actions={<button onClick={() => { setOpen(true); setKey(null); setErr(""); }} className="btn-primary"><Plus size={16} />Ajouter un appareil</button>} />
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatCard label="En ligne" value={on} unit={`/ ${list.length}`} icon={<span>📡</span>} tone="#2e9d46" pct={list.length ? (100 * on) / list.length : 0} sub="mesure reçue il y a moins de 30 min" />
@@ -32,7 +32,7 @@ export default function Devices() {
         )).slice(0, 3)}
       </div>
       <Card className="mt-5" pad={false}>
-        <table className="w-full text-left text-[0.93rem]">
+        <div className="overflow-x-auto"><table className="w-full text-left text-[0.93rem]">
           <thead className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-500">
             <tr><th className="px-5 py-3">Appareil</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Zone surveillée</th><th className="px-5 py-3">État</th><th className="px-5 py-3">Dernière donnée</th></tr>
           </thead>
@@ -47,7 +47,7 @@ export default function Devices() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </Card>
 
       {open && (

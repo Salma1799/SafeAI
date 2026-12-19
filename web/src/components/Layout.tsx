@@ -1,16 +1,16 @@
 import clsx from "clsx";
 import {
   Bell, Box, Building2, Camera, ChevronDown, ClipboardCheck, CloudSun, Cpu, FileBarChart2, FileText, FlaskConical, Megaphone,
-  LayoutDashboard, LogOut, Map, Plus, Radio, TriangleAlert, Volume2, VolumeX, X,
+  LayoutDashboard, LogOut, Map, Menu, Plus, Radio, TriangleAlert, Volume2, VolumeX, X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import type { Alert, Health } from "../lib/api";
 import { api } from "../lib/api";
 import { ago } from "../lib/status";
 import { useApp } from "../lib/store";
 import { speak } from "../lib/voice";
-import { LevelBadge } from "./ui";
+import { LevelBadge, Skeleton } from "./ui";
 
 type NavItem = { to: string; label: string; icon: ReactNode };
 
@@ -72,13 +72,17 @@ function OnSite() {
   );
 }
 
-function Sidebar() {
+function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user, logout } = useApp();
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 flex w-[270px] flex-col bg-night-900 text-night-100">
-      <Link to="/" className="flex items-center gap-3 px-5 pb-5 pt-5">
-        <img src="/logo_light.png" alt="SafeAI" className="h-11 w-auto" />
-      </Link>
+    <>
+    {open && <div className="fixed inset-0 z-30 bg-night-950/50 lg:hidden" onClick={onClose} aria-hidden />}
+    <aside className={clsx("no-print fixed inset-y-0 left-0 z-40 flex w-[270px] flex-col bg-night-900 text-night-100 transition-transform lg:translate-x-0",
+      open ? "translate-x-0 shadow-2xl" : "-translate-x-full")} aria-label="Menu principal">
+      <div className="flex items-center justify-between px-5 pb-5 pt-5">
+        <Link to="/" onClick={onClose}><img src="/logo_light.png" alt="SafeAI" className="h-11 w-auto" /></Link>
+        <button onClick={onClose} className="rounded-lg p-1.5 text-night-300 hover:bg-white/10 lg:hidden" aria-label="Fermer le menu"><X size={20} /></button>
+      </div>
       <div className="-mt-3 px-5 pb-4 text-[0.8rem] leading-snug text-night-300">Voir, prédire, agir · le chef décide</div>
       <nav className="scrollbar-thin flex-1 overflow-y-auto px-3">
         {NAV.map((g, i) => (
@@ -89,6 +93,7 @@ function Sidebar() {
                 key={it.to}
                 to={it.to}
                 end={it.to === "/"}
+                onClick={onClose}
                 className={({ isActive }) =>
                   clsx(
                     "relative mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-[0.95rem] transition",
@@ -124,6 +129,7 @@ function Sidebar() {
         </div>
       </div>
     </aside>
+    </>
   );
 }
 
@@ -138,13 +144,13 @@ function SitePicker() {
   }, []);
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-[0.95rem] font-semibold text-slate-800 shadow-card hover:border-slate-300">
+      <button onClick={() => setOpen(!open)} className="flex max-w-full items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-[0.9rem] font-semibold text-slate-800 shadow-card hover:border-slate-300 sm:px-4 sm:text-[0.95rem]">
         <Building2 size={18} className="text-brand-500" />
-        <span className="max-w-[300px] truncate">{site ? `${site.nom} — ${site.ville}` : "…"}</span>
+        <span className="max-w-[170px] truncate sm:max-w-[300px]">{site ? <>{site.nom}<span className="hidden sm:inline"> — {site.ville}</span></> : "…"}</span>
         <ChevronDown size={16} className="text-slate-400" />
       </button>
       {open && (
-        <div className="absolute left-0 top-12 z-40 w-80 rounded-2xl border border-slate-200 bg-white p-2 shadow-lift">
+        <div className="absolute left-0 top-12 z-40 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-2 shadow-lift">
           {sites.map((s) => (
             <button key={s.id} onClick={() => { setSiteId(s.id); setOpen(false); }}
               className={clsx("flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-slate-50", s.id === siteId && "bg-slate-50")}>
@@ -195,7 +201,7 @@ function AlertsPanel({ onClose }: { onClose: () => void }) {
   const nav = useNavigate();
   const unread = alerts.filter((a) => !a.lu).length;
   return (
-    <div className="fixed right-4 top-[72px] z-40 flex max-h-[calc(100vh-90px)] w-[420px] flex-col rounded-2xl border border-slate-200 bg-[#f7f8fa] shadow-lift">
+    <div className="fixed inset-x-2 top-[64px] z-40 flex max-h-[calc(100vh-80px)] flex-col sm:left-auto sm:right-4 sm:w-[420px] lg:top-[72px] rounded-2xl border border-slate-200 bg-[#f7f8fa] shadow-lift">
       <div className="flex items-start justify-between gap-3 rounded-t-2xl bg-white px-5 py-4">
         <div>
           <div className="font-display text-lg font-bold text-slate-900">Alertes à traiter</div>
@@ -229,19 +235,22 @@ function AlertsPanel({ onClose }: { onClose: () => void }) {
 export default function Layout() {
   const { alerts } = useApp();
   const [panel, setPanel] = useState(false);
+  const [menu, setMenu] = useState(false);
   const loc = useLocation();
   const unread = alerts.filter((a) => !a.lu).length;
   const title = TITLES[loc.pathname] ?? (loc.pathname.startsWith("/point/") ? "Fiche du point" : "");
-  useEffect(() => setPanel(false), [loc.pathname]);
+  useEffect(() => { setPanel(false); setMenu(false); window.scrollTo(0, 0); }, [loc.pathname]);
+  useEffect(() => { document.title = title ? `${title} · SafeAI` : "SafeAI"; }, [title]);
   return (
     <div className="min-h-screen">
-      <Sidebar />
-      <div className="pl-[270px]">
-        <header className="sticky top-0 z-20 flex h-[68px] items-center gap-5 border-b border-slate-200/70 bg-[#f3f5f8]/90 px-8 backdrop-blur">
-          <div className="text-[1.02rem] text-slate-500">SafeAI <span className="mx-1.5 text-slate-300">/</span><span className="font-semibold text-slate-900">{title}</span></div>
-          <SitePicker />
+      <Sidebar open={menu} onClose={() => setMenu(false)} />
+      <div className="lg:pl-[270px]">
+        <header className="no-print sticky top-0 z-20 flex h-[60px] items-center gap-2 border-b border-slate-200/70 bg-[#f3f5f8]/90 px-3 backdrop-blur sm:gap-4 sm:px-5 lg:h-[68px] lg:px-8">
+          <button onClick={() => setMenu(true)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-700 hover:bg-white lg:hidden" aria-label="Ouvrir le menu"><Menu size={22} /></button>
+          <div className="hidden text-[1.02rem] text-slate-500 xl:block">SafeAI <span className="mx-1.5 text-slate-300">/</span><span className="font-semibold text-slate-900">{title}</span></div>
+          <div className="min-w-0"><SitePicker /></div>
           <div className="flex-1" />
-          <span className="chip bg-site-100 px-3 py-1 text-site-700 ring-1 ring-site-300" title="Chantiers, photos et incidents d'exemple : aucun capteur réel ni chantier connecté">
+          <span className="chip hidden bg-site-100 px-3 py-1 text-site-700 ring-1 ring-site-300 md:inline-flex" title="Chantiers, photos et incidents d'exemple : aucun capteur réel ni chantier connecté">
             Scénario simulé · démo
           </span>
           <button onClick={() => setPanel(!panel)} className="relative grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-white shadow-card hover:bg-slate-50" aria-label="Alertes">
@@ -250,7 +259,9 @@ export default function Layout() {
           </button>
         </header>
         {panel && <AlertsPanel onClose={() => setPanel(false)} />}
-        <main className="px-8 py-6"><Outlet /></main>
+        <main className="px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
+          <Suspense fallback={<div className="grid gap-4"><Skeleton className="h-24" /><Skeleton className="h-72" /></div>}><Outlet /></Suspense>
+        </main>
       </div>
     </div>
   );

@@ -6,7 +6,7 @@
   html { -webkit-font-smoothing: antialiased; }
   body { @apply bg-[#f3f5f8] text-slate-800; font-size: 0.97rem; line-height: 1.55; }
   h1, h2, h3 { @apply text-slate-900; letter-spacing: -0.015em; }
-  h1 { @apply font-display text-[1.75rem] font-bold leading-tight; }
+  h1 { @apply font-display text-[1.45rem] font-bold leading-tight sm:text-[1.75rem]; }
   h2 { @apply font-display text-lg font-bold; }
   input, select, textarea { @apply rounded-lg border border-slate-300 bg-white px-3 py-2 shadow-sm transition; }
   input:focus, select:focus, textarea:focus { @apply border-night-500 outline-none ring-4 ring-night-500/15; }
@@ -29,3 +29,10 @@
 .panel-scroll::-webkit-scrollbar-thumb { background: #cbd2dc; border-radius: 6px; }
 @keyframes pulse-ring { 0% { transform: scale(.8); opacity: .8 } 100% { transform: scale(2.2); opacity: 0 } }
 .pulse-ring { animation: pulse-ring 1.6s ease-out infinite; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  main { padding: 0 !important; }
+  .lg\:pl-\[270px\] { padding-left: 0 !important; }
+}

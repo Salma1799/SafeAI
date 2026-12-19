@@ -35,7 +35,7 @@ export default function SitePlan() {
   return (
     <div>
       <PageHeader title="Plan interactif" subtitle="Vue de dessus du chantier : zones, points de contrôle et appareils" />
-      <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_380px]">
         <div className="card relative overflow-hidden p-3">
           <svg viewBox={`0 0 ${W} ${H}`} className="h-[calc(100vh-230px)] min-h-[520px] w-full rounded-xl bg-[#e9e3d6]">
             <defs>
@@ -85,7 +85,7 @@ export default function SitePlan() {
               return (
                 <g key={"l" + z.id}>
                   <text x={X(x1) - 0.8} y={Y(y0) - 0.9} fontSize="1.35" fontWeight="700" fill="#3d4452" textAnchor="end" stroke="#f4efe5" strokeWidth={0.5} paintOrder="stroke">{z.nom}</text>
-                  {z.score != null && <text x={X(x1) - 0.8} y={Y(y0) - 2.6} fontSize="1.25" fontWeight="700" fill={c} textAnchor="end" stroke="#f4efe5" strokeWidth={0.5} paintOrder="stroke">Risque {Math.round(z.score)}/100</text>}
+                  {z.score != null && <text x={X(x1) - 0.8} y={Y(y0) - 2.6} fontSize="1.25" fontWeight="700" fill={c} textAnchor="end" stroke="#f4efe5" strokeWidth={0.5} paintOrder="stroke">Indice {Math.round(z.score)}/100</text>}
                 </g>
               );
             })}

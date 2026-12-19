@@ -10,7 +10,7 @@ export default function Login() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1.15fr_1fr]">
+    <div className="grid grid-cols-1 min-h-screen lg:grid-cols-[1.15fr_1fr]">
       <div className="relative hidden overflow-hidden lg:block">
         <img src="/chantier.png" alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/40 to-transparent" />

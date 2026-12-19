@@ -90,7 +90,7 @@ export default function NearMisses() {
         <StatCard label="En analyse" value={list.filter((n) => n.statut === "analyse").length} icon={<Search size={18} />} tone="#c98a00" sub="action à décider" />
         <StatCard label="Traités" value={traites} unit={`/ ${list.length}`} icon={<CheckCircle2 size={18} />} tone="#2e9d46" pct={list.length ? (100 * traites) / list.length : 0} />
       </div>
-      <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.4fr_1fr]">
         <Card pad={false} title="Registre" actions={
           <div className="flex gap-2">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" className="w-40 py-1.5 text-sm" />

@@ -1,21 +1,23 @@
+import { lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import { useApp } from "./lib/store";
-import Alerts from "./pages/Alerts";
-import BriefingPage from "./pages/BriefingPage";
-import FicheChantier from "./pages/FicheChantier";
-import NearMisses from "./pages/NearMisses";
-import Reports from "./pages/Reports";
 import Dashboard from "./pages/Dashboard";
-import Devices from "./pages/Devices";
 import Login from "./pages/Login";
-import PointPage from "./pages/PointPage";
-import ModelTest from "./pages/ModelTest";
-import Prevention from "./pages/Prevention";
-import SitePlan from "./pages/SitePlan";
-import Twin from "./pages/Twin";
-import Vision from "./pages/Vision";
-import WeatherPage from "./pages/WeatherPage";
+
+const Alerts = lazy(() => import("./pages/Alerts"));
+const BriefingPage = lazy(() => import("./pages/BriefingPage"));
+const FicheChantier = lazy(() => import("./pages/FicheChantier"));
+const NearMisses = lazy(() => import("./pages/NearMisses"));
+const Reports = lazy(() => import("./pages/Reports"));
+const Devices = lazy(() => import("./pages/Devices"));
+const PointPage = lazy(() => import("./pages/PointPage"));
+const ModelTest = lazy(() => import("./pages/ModelTest"));
+const Prevention = lazy(() => import("./pages/Prevention"));
+const SitePlan = lazy(() => import("./pages/SitePlan"));
+const Twin = lazy(() => import("./pages/Twin"));
+const Vision = lazy(() => import("./pages/Vision"));
+const WeatherPage = lazy(() => import("./pages/WeatherPage"));
 
 export default function App() {
   const { user } = useApp();

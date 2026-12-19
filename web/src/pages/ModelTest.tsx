@@ -46,9 +46,9 @@ export default function ModelTest() {
         </div>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[1.1fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_1fr]">
         <Card title="Modèle contre base simple" subtitle={`On alerte sur les ${t.part_alertee_pct} % de créneaux jugés les plus risqués, puis on compte`}>
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr className="border-b border-slate-200 text-left text-[0.72rem] font-bold uppercase tracking-wider text-slate-400">
               <th className="py-2">Mesure à suivre</th><th className="py-2 text-right">Modèle</th><th className="py-2 text-right">Base simple</th></tr></thead>
             <tbody>
@@ -58,7 +58,7 @@ export default function ModelTest() {
               <Row label="Fausses alertes par chantier et par semaine" m={m.fausses_par_chantier_semaine} b={b.fausses_par_chantier_semaine} better={m.fausses_par_chantier_semaine < b.fausses_par_chantier_semaine ? "m" : "b"} />
               <Row label="Stabilité du classement d'un chantier à l'autre" m={`${t.stabilite_pct} %`} b="—" better={null} />
             </tbody>
-          </table>
+          </table></div>
           <p className="mt-3 text-xs text-slate-500">Base simple : fréquence des incidents par zone, apprise sur les chantiers d'entraînement. Pour mémoire, une régression logistique obtient une AUC de {t.regression_logistique_auc}.</p>
         </Card>
 
@@ -80,7 +80,7 @@ export default function ModelTest() {
         </Card>
       </div>
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[1.1fr_1fr]">
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_1fr]">
         <Card title={`Ce que la prédiction rend pour ${site?.nom ?? "ce chantier"}`} subtitle="Une liste ordonnée des types de risques et ce qui l'explique · comparée à la base simple">
           {!rq ? <Skeleton className="h-48" /> : (
             <>

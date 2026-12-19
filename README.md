@@ -120,7 +120,9 @@ Ouvrez le port **8000** (onglet **PORTS** → globe) et connectez-vous avec **de
 
 ## Vie privée et IA responsable
 
-- **Tout tourne sur le PC du chantier.** Seule la météo (Open-Meteo) demande Internet, et peut être coupée.
+- **Tout tourne sur le PC du chantier.** Seule la météo (Open-Meteo) demande Internet, et peut être coupée. Les polices sont embarquées : l'interface s'affiche sans aucune connexion.
+- **Accès protégé.** Toute l'API demande une session ouverte (cookie HttpOnly, 12 h) ; identifiants réglables par `SAFEAI_EMAIL` et `SAFEAI_PASSWORD`.
+- **Utilisable sur téléphone.** Le chef de chantier ouvre l'application sur son téléphone, sur le réseau du chantier : menu tiroir, tableaux adaptés.
 - **Les images sont analysées en mémoire puis effacées** : seuls les comptages (« 2 sans casque sur 5 ») sont gardés.
 - **L'IA repère des casques et des gilets, pas des visages.** Pas de nom dans les presque-accidents ni dans les questions de vérification, pas de sanction individuelle, cadre CNDP.
 - **Le détecteur signale, il ne certifie pas** : le chef valide chaque constat, et les fausses détections sont comptées par chantier.

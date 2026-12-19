@@ -1,4 +1,5 @@
-import { ArrowLeft, Camera, CheckCircle2, ClipboardCheck, Clock, MapPin, Volume2 } from "lucide-react";
+import clsx from "clsx";
+import { ArrowLeft, Camera, Check, CheckCircle2, CircleSlash, ClipboardCheck, Clock, MapPin, Volume2, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card, PageHeader, Skeleton, StatusPill } from "../components/ui";
@@ -39,7 +40,7 @@ export default function PointPage() {
         subtitle={`${KIND_LABEL[p.kind]} · ${ZONE_LABEL[p.zone]} · ${fmtFloor(p.floor)}`}
         actions={<><StatusPill status={p.status} /><button onClick={() => speak(`Point numéro ${p.n}. ${p.title}. ${p.description} À faire : ${p.advice}`)} className="btn-ghost"><Volume2 size={16} />Écouter</button></>}
       />
-      <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.4fr_1fr]">
         <div className="space-y-5">
           <div className="card overflow-hidden">
             <div className="flex items-center gap-3 px-5 py-4" style={{ background: c + "12", borderBottom: `1px solid ${c}33` }}>
@@ -49,7 +50,7 @@ export default function PointPage() {
                 <div className="text-sm text-slate-600">Dernier constat {ago(p.observed_at)}</div>
               </div>
             </div>
-            <div className="grid gap-4 p-5 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
               <div>
                 <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Constat</div>
                 <p className="text-slate-700">{p.description}</p>
@@ -83,6 +84,17 @@ export default function PointPage() {
               </div>
             ) : <div className="text-sm text-slate-500">Mesure {p.mesure_detail?.mesure ?? p.mesure} : non retenue dans le plan d'aujourd'hui.</div>}
           </Card>
+          {p.status !== "securise" && (
+            <Card title="Validation du constat" subtitle="Le détecteur signale, le chef décide : votre réponse est comptée dans les rapports">
+              <div className="flex flex-wrap gap-2">
+                {([["confirme", "Confirmé sur place", <Check size={15} key="c" />], ["corrige", "Corrigé", <Wrench size={15} key="w" />], ["fausse_alerte", "Fausse détection", <CircleSlash size={15} key="f" />]] as const).map(([v, l, ic]) => (
+                  <button key={v} onClick={async () => { await api.verify(siteId, p.n, v); setP({ ...p, verification: { verdict: v, a: new Date().toISOString() } }); refresh(); }}
+                    className={clsx("btn border", p.verification?.verdict === v ? "border-night-800 bg-night-800 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50")}>{ic}{l}</button>
+                ))}
+              </div>
+              {p.verification && <p className="mt-2 text-xs text-slate-500">Validé {ago(p.verification.a)}.</p>}
+            </Card>
+          )}
         </div>
 
         <Card title="Historique du point" subtitle="Les trois derniers constats">

@@ -44,7 +44,7 @@ function Funnel({ plan }: { plan: Plan }) {
     { n: plan.du_jour.length, l: "à faire aujourd'hui", s: "urgent et peu coûteux d'abord" },
   ];
   return (
-    <div className="card mb-5 grid gap-3 p-4 md:grid-cols-3">
+    <div className="card mb-5 grid grid-cols-1 gap-3 p-4 md:grid-cols-3">
       {steps.map((st, i) => (
         <div key={i} className={clsx("rounded-xl p-4", i === 2 ? "border-2 border-site-400 bg-site-50" : "bg-slate-50")}>
           <div className={clsx("font-display text-4xl font-extrabold", i === 2 ? "text-night-600" : "text-slate-700")}>{st.n}</div>
@@ -119,8 +119,8 @@ export default function Prevention() {
         </div>
         <div className="text-sm text-slate-500">Pyramide : protection collective, puis organisation, puis EPI · criticité = gravité × niveau de risque (modèle, météo, caméras)</div>
       </div>
-      <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
-        <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.5fr_1fr]">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {[0, 1, 2, 3].map((i) => <Quadrant key={i} i={i} plan={plan} onToggle={toggle} />)}
         </div>
         <div className="space-y-5">

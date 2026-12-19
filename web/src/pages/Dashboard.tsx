@@ -73,7 +73,7 @@ export default function Dashboard() {
         <Kpi to="/briefing" value={briefSent ? <CheckCircle2 size={34} /> : "—"} label={briefSent ? "briefing du matin fait" : "briefing du matin à faire"} tone={briefSent ? "#2f528a" : "#9aa4b4"} icon={<Megaphone size={19} />} />
       </div>
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[1.45fr_1fr]">
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[1.45fr_1fr]">
         <Card title="Plan de prévention du jour"
           subtitle={plan ? `${plan.du_jour.length} mesures gardées sur ${plan.possibles} possibles · calculé en ${plan.calcule_en_ms} ms` : "…"}
           actions={<span className="chip whitespace-nowrap bg-site-100 text-site-700">Urgent et peu coûteux d'abord</span>}>
@@ -82,7 +82,7 @@ export default function Dashboard() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 text-left text-[0.72rem] font-bold uppercase tracking-wider text-slate-400">
-                    <th className="w-8 py-2" /><th className="py-2">Mesure</th><th className="py-2">Risque évité</th><th className="py-2">Coût</th><th className="py-2 text-right">Statut</th>
+                    <th className="w-8 py-2" /><th className="py-2">Mesure</th><th className="hidden py-2 md:table-cell">Risque évité</th><th className="hidden py-2 sm:table-cell">Coût</th><th className="py-2 text-right">Statut</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -95,8 +95,8 @@ export default function Dashboard() {
                         {r.constat && <span className="chip ml-2 bg-red-50 px-1.5 text-[0.68rem] text-red-700">{r.constat}</span>}
                         <span className="mt-0.5 block text-[0.75rem] font-normal text-slate-400">{r.type} · parce que : {r.origine.toLowerCase()}</span>
                       </td>
-                      <td className="py-2.5 pr-3 text-slate-600">{r.risque}</td>
-                      <td className="py-2.5"><span className={clsx("chip", COST_CLS[r.cout])}>{r.cout}</span></td>
+                      <td className="hidden py-2.5 pr-3 text-slate-600 md:table-cell">{r.risque}</td>
+                      <td className="hidden py-2.5 sm:table-cell"><span className={clsx("chip", COST_CLS[r.cout])}>{r.cout}</span></td>
                       <td className="py-2.5 text-right">
                         {r.fait ? <span className="chip whitespace-nowrap bg-emerald-50 text-emerald-700">Fait</span> : <span className="chip whitespace-nowrap bg-red-50 text-red-700">À faire</span>}
                       </td>
@@ -145,7 +145,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card title="Risques les plus probables" subtitle="Classés pour ce chantier, avec ce qui explique le classement · jamais une probabilité d'accident">
           {!rq ? <Skeleton className="h-40" /> : (
             <ol className="space-y-2.5">

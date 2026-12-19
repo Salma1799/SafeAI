@@ -92,7 +92,7 @@ export default function Vision() {
         <span className="chip bg-night-50 px-3 py-1 text-night-700"><ShieldCheck size={14} />Jamais pour sanctionner · cadre CNDP</span>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.35fr_1fr]">
         <div className="grid content-start gap-5">
           <Card title="Détection : personnes, casques, gilets" subtitle={res ? `${res.modele} · ${res.temps_ms} ms` : "Photo de démo, photo du chef ou webcam"}
             actions={<label className="btn-ghost cursor-pointer py-1.5"><ImageUp size={16} />Photo

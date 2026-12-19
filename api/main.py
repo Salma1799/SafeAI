@@ -24,8 +24,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import pandas as pd  # noqa: E402
-from fastapi import FastAPI, File, HTTPException, UploadFile  # noqa: E402
-from fastapi.responses import FileResponse, Response  # noqa: E402
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse, Response  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
@@ -53,7 +53,10 @@ VERSION = "2.0.0"
 app = FastAPI(title="SafeAI API", version=VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json",
               description="Plan de prévention des chantiers : voir, prédire, agir · tourne sur place, hors ligne.")
 
-DEMO_EMAIL, DEMO_PASSWORD = "demo@safeai.ma", "safeai-2026"
+DEMO_EMAIL = os.getenv("SAFEAI_EMAIL", "demo@safeai.ma")
+DEMO_PASSWORD = os.getenv("SAFEAI_PASSWORD", "safeai-2026")
+COOKIE = "safeai_session"
+PUBLIC = {"/api/auth/login", "/api/health", "/api/docs", "/api/openapi.json"}
 ZONE_LABELS = {"gros_oeuvre": "Gros œuvre", "levage_grue": "Levage (grue)", "fouilles": "Fouilles",
                "general": "Tout le chantier"}
 DB = Store()
@@ -239,12 +242,44 @@ def health():
             "referentiel": len(CATALOGUE)}
 
 
+USER = {"email": DEMO_EMAIL, "nom": "Salma · Responsable HSE", "entreprise": "Mon entreprise BTP"}
+
+
+@app.middleware("http")
+async def require_session(request: Request, call_next):
+    """Toute l'API demande une session ouverte (cookie HttpOnly), sauf la connexion, l'état du PC et la doc."""
+    path = request.url.path
+    if path.startswith("/api/") and path not in PUBLIC:
+        token = request.cookies.get(COOKIE) or request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+        if not DB.session(token):
+            return JSONResponse({"detail": "Session expirée : reconnectez-vous."}, status_code=401)
+    return await call_next(request)
+
+
 @app.post("/api/auth/login")
 def login(body: Login):
-    if body.email.strip().lower() != DEMO_EMAIL or body.password != DEMO_PASSWORD:
+    ok = secrets.compare_digest(body.email.strip().lower(), DEMO_EMAIL) and secrets.compare_digest(body.password, DEMO_PASSWORD)
+    if not ok:
+        time.sleep(0.5)  # ralentit les essais en série
         raise HTTPException(401, "E-mail ou mot de passe incorrect")
-    return {"token": secrets.token_urlsafe(16), "user": {"email": DEMO_EMAIL, "nom": "Salma · Responsable HSE",
-                                                         "entreprise": "Mon entreprise BTP"}}
+    token = secrets.token_urlsafe(24)
+    DB.new_session(token, DEMO_EMAIL)
+    resp = JSONResponse({"token": token, "user": USER})
+    resp.set_cookie(COOKIE, token, httponly=True, samesite="lax", max_age=12 * 3600)
+    return resp
+
+
+@app.get("/api/auth/me")
+def me():
+    return {"user": USER}
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request):
+    DB.end_session(request.cookies.get(COOKIE))
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(COOKIE)
+    return resp
 
 
 # ------------------------------------------------------------------ Routes : chantiers et fiche
@@ -432,7 +467,7 @@ def get_point(site_id: str, n: int):
     return p | {"mesure_detail": None if not m else {"code": m.code, "mesure": m.mesure, "risque": m.risque,
                                                       "obligatoire": m.obligatoire, "responsable": m.responsable,
                                                       "consigne": B.consigne(m.code)},
-                "history": hist}
+                "history": hist, "verification": DB.verifications(site_id).get(n)}
 
 
 # ------------------------------------------------------------------ Routes : plan de prévention

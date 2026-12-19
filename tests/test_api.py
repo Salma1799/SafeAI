@@ -7,11 +7,19 @@ from fastapi.testclient import TestClient  # noqa: E402
 from api.main import app  # noqa: E402
 
 c = TestClient(app)
+assert c.get("/api/sites").status_code == 401  # sans session : refusé
+c.post("/api/auth/login", json={"email": "demo@safeai.ma", "password": "safeai-2026"})
 
 
-def test_connexion_demo():
-    assert c.post("/api/auth/login", json={"email": "demo@safeai.ma", "password": "safeai-2026"}).status_code == 200
-    assert c.post("/api/auth/login", json={"email": "demo@safeai.ma", "password": "faux"}).status_code == 401
+def test_connexion_demo_et_session_obligatoire():
+    autre = TestClient(app)
+    assert autre.get("/api/sites").status_code == 401
+    assert autre.get("/api/health").status_code == 200
+    assert autre.post("/api/auth/login", json={"email": "demo@safeai.ma", "password": "faux"}).status_code == 401
+    assert autre.post("/api/auth/login", json={"email": "demo@safeai.ma", "password": "safeai-2026"}).status_code == 200
+    assert autre.get("/api/sites").status_code == 200
+    autre.post("/api/auth/logout")
+    assert autre.get("/api/sites").status_code == 401
 
 
 def test_chantier_points_et_scores():
