@@ -36,7 +36,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
   {
     title: "Chantier",
     items: [
-      { to: "/jumeau", label: "Vue 3D du chantier", icon: <Box size={19} /> },
+      { to: "/3d-chantier", label: "3D du chantier", icon: <Box size={19} /> },
       { to: "/plan-chantier", label: "Plan interactif", icon: <Map size={19} /> },
       { to: "/appareils", label: "Appareils", icon: <Radio size={19} /> },
     ],
@@ -53,7 +53,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
 const TITLES: Record<string, string> = {
   "/": "Tableau de bord", "/fiche": "Fiche chantier", "/prevention": "Plan de prévention", "/briefing": "Briefing du matin",
   "/constats": "Caméras et constats", "/presque-accidents": "Presque-accidents", "/alertes": "Alertes", "/meteo": "Météo & vent",
-  "/jumeau": "Vue 3D du chantier", "/plan-chantier": "Plan interactif", "/appareils": "Appareils", "/rapports": "Rapports",
+  "/3d-chantier": "3D du chantier", "/plan-chantier": "Plan interactif", "/appareils": "Appareils", "/rapports": "Rapports",
   "/test-modele": "Test du modèle",
 };
 

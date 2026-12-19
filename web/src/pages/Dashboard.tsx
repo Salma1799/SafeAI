@@ -68,7 +68,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Kpi to="/prevention" value={plan ? urgentToday : "—"} label={urgentToday > 1 ? "mesures urgentes aujourd'hui" : "mesure urgente aujourd'hui"} tone="#d92d20" icon={<AlertTriangle size={19} />} />
         <Kpi to="/constats" value={toCheck} label="constats à vérifier" tone="#1b1f2a" icon={<Camera size={19} />} />
-        <Kpi to={exposed ? `/point/${exposed.n}` : "/jumeau"} value={exposed ? (exposed.floor ? `R+${exposed.floor}` : "Sol") : topZone ? `${Math.round(topZone.score!)}` : "—"}
+        <Kpi to={exposed ? `/point/${exposed.n}` : "/3d-chantier"} value={exposed ? (exposed.floor ? `R+${exposed.floor}` : "Sol") : topZone ? `${Math.round(topZone.score!)}` : "—"}
           label={exposed ? "zone la plus exposée" : `risque max · ${topZone?.nom ?? ""}`} tone="#c98a00" icon={<MapPin size={19} />} />
         <Kpi to="/briefing" value={briefSent ? <CheckCircle2 size={34} /> : "—"} label={briefSent ? "briefing du matin fait" : "briefing du matin à faire"} tone={briefSent ? "#2f528a" : "#9aa4b4"} icon={<Megaphone size={19} />} />
       </div>
@@ -168,7 +168,7 @@ export default function Dashboard() {
             <div className="rounded-xl bg-amber-50 p-3"><ClipboardCheck size={16} className="text-amber-600" /><b className="mt-1 block text-xl text-amber-800">{site.counts.attention}</b>à surveiller</div>
             <div className="rounded-xl bg-violet-50 p-3"><Camera size={16} className="text-violet-600" /><b className="mt-1 block text-xl text-violet-800">{site.counts.a_verifier}</b>à vérifier</div>
           </div>
-          <Link to="/jumeau" className="mt-3 inline-block text-sm font-semibold text-brand-600 hover:underline">Ouvrir la vue 3D</Link>
+          <Link to="/3d-chantier" className="mt-3 inline-block text-sm font-semibold text-brand-600 hover:underline">Ouvrir la 3D du chantier</Link>
         </Card>
         <Card title="Alertes urgentes" actions={<Link to="/alertes" className="text-sm font-semibold text-brand-600 hover:underline">Toutes</Link>}>
           <ul className="space-y-2.5">

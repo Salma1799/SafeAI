@@ -33,7 +33,7 @@ export default function PointPage() {
 
   return (
     <div>
-      <Link to="/jumeau" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft size={16} />Retour au jumeau</Link>
+      <Link to="/3d-chantier" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft size={16} />Retour à la 3D du chantier</Link>
       <PageHeader
         title={<span className="flex items-center gap-3">Point n°{p.n} · {p.label}</span>}
         subtitle={`${KIND_LABEL[p.kind]} · ${ZONE_LABEL[p.zone]} · ${fmtFloor(p.floor)}`}

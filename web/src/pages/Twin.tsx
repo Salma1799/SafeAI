@@ -28,9 +28,9 @@ export default function Twin() {
   };
   return (
     <div>
-      <PageHeader title="Vue 3D du chantier" subtitle={`${site.nom} — ${site.ville} · les points de contrôle placés sur le chantier (scénario simulé), suivis par les caméras, le drone et le chef de chantier`} />
+      <PageHeader title="3D du chantier" subtitle={`${site.nom} — ${site.ville} · les points de contrôle placés sur le chantier (scénario simulé), suivis par les caméras, le drone et le chef de chantier`} />
       <div className="relative h-[calc(100vh-200px)] min-h-[560px] overflow-hidden rounded-2xl border border-slate-200 bg-[#dfe9f3] shadow-card">
-        <Suspense fallback={<div className="grid h-full place-items-center text-slate-500">Chargement de la vue 3D…</div>}>
+        <Suspense fallback={<div className="grid h-full place-items-center text-slate-500">Chargement de la 3D du chantier…</div>}>
           <SiteTwin3D site={site} points={points} devices={devices} filter={filter} selected={sel} onSelect={setSel} topView={top} />
         </Suspense>
 
@@ -46,7 +46,7 @@ export default function Twin() {
         </div>
 
         <div className="absolute right-4 top-4 z-30 flex overflow-hidden rounded-xl border border-slate-200 bg-white shadow-md">
-          <button onClick={() => setTop(false)} className={clsx("flex items-center gap-1.5 px-3 py-2 text-sm font-semibold", !top ? "bg-night-900 text-white" : "text-slate-600")}><Box size={16} />Vue 3D</button>
+          <button onClick={() => setTop(false)} className={clsx("flex items-center gap-1.5 px-3 py-2 text-sm font-semibold", !top ? "bg-night-900 text-white" : "text-slate-600")}><Box size={16} />3D</button>
           <button onClick={() => setTop(true)} className={clsx("flex items-center gap-1.5 px-3 py-2 text-sm font-semibold", top ? "bg-night-900 text-white" : "text-slate-600")}><MapIcon size={16} />Dessus</button>
         </div>
 

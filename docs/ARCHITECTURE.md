@@ -30,8 +30,8 @@ flowchart LR
 |---|---|
 | `web/` | Interface React (Vite, TypeScript, Tailwind) |
 | `web/src/components/Layout.tsx` | Barre latérale (Pilotage, Surveillance, Chantier, Gestion), sélecteur de chantier, état du PC sur place, panneau « Alertes à traiter » |
-| `web/src/pages/` | Tableau de bord, fiche chantier, plan de prévention, briefing du matin, caméras et constats (webcam), test du modèle, presque-accidents, alertes, météo, jumeau, plan interactif, appareils, rapports, tous les chantiers, connexion |
-| `web/src/twin/SiteTwin3D.tsx` | Vue 3D du chantier : bâtiment étage par étage, trémies, garde-corps, échafaudage, grue animée, fouille, engins, drone, épingles |
+| `web/src/pages/` | Tableau de bord, fiche chantier, plan de prévention, briefing du matin, caméras et constats (webcam), test du modèle, presque-accidents, alertes, météo, 3D du chantier, plan interactif, appareils, rapports, connexion |
+| `web/src/twin/SiteTwin3D.tsx` | 3D du chantier : bâtiment étage par étage, trémies, garde-corps, échafaudage, grue animée, fouille, engins, drone, épingles |
 | `api/main.py` | Routes `/api/...`, documentation `/api/docs`, service de l'interface compilée |
 | `api/demo.py` | Chantiers de démonstration : fiche, zones, points de contrôle, appareils |
 | `safeai/prevention.py` | Référentiel de 41 mesures, règles d'application, criticité, plan du jour |

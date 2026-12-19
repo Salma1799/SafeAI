@@ -24,7 +24,8 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
-        <Route path="jumeau" element={<Twin />} />
+        <Route path="3d-chantier" element={<Twin />} />
+        <Route path="jumeau" element={<Navigate to="/3d-chantier" replace />} />
         <Route path="plan-chantier" element={<SitePlan />} />
         <Route path="point/:n" element={<PointPage />} />
         <Route path="alertes" element={<Alerts />} />

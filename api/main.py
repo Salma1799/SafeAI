@@ -291,7 +291,7 @@ def slug(txt):
 
 
 def _layout(b: Fiche):
-    """Géométrie par défaut de la vue 3D pour un nouveau chantier (bâtiment, grue, zones)."""
+    """Géométrie par défaut de la 3D du chantier pour un nouveau chantier (bâtiment, grue, zones)."""
     pit = b.profondeur_fouille if "fouilles" in b.phases else 0
     w, d = (34, 22) if pit else (30, 16)
     building = {"x": 0, "y": 0, "w": w, "d": d, "floors": max(1, b.nb_etages + 1), "built": max(1, b.nb_etages)}

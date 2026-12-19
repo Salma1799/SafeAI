@@ -68,9 +68,9 @@ flowchart LR
 |---|---|
 | ![Presque-accidents](images/presque_accidents.png) | ![Rapports](images/rapports.png) |
 
-| Fiche chantier : le plan est prêt aussitôt | Vue 3D du chantier (scénario simulé) |
+| Fiche chantier : le plan est prêt aussitôt | 3D du chantier (scénario simulé) |
 |---|---|
-| ![Fiche chantier](images/fiche_chantier.png) | ![Vue 3D](images/jumeau.png) |
+| ![Fiche chantier](images/fiche_chantier.png) | ![3D du chantier](images/3d_chantier.png) |
 
 ### Pages
 
@@ -83,7 +83,7 @@ flowchart LR
 | Surveillance | **Caméras et constats** | Personnes, casques et gilets sur une photo ou **la webcam**, temps d'alerte, **validation de chaque constat** (confirmé, corrigé, fausse détection), checklist du jour, zones non vues |
 | Surveillance | **Presque-accidents** | Registre : signalé → en analyse → traité, avec cause et action ; ils montent la probabilité dans le plan |
 | Surveillance | **Alertes · Météo** | Cloche d'alertes avec voix, rafales heure par heure et seuil de la grue |
-| Chantier | **Vue 3D · Plan interactif · Appareils** | Le chantier en 3D et vu de dessus, une épingle par point de contrôle ; caméras, drone, capteurs |
+| Chantier | **3D du chantier · Plan interactif · Appareils** | Le chantier en 3D et vu de dessus, une épingle par point de contrôle ; caméras, drone, capteurs |
 | Gestion | **Rapports** | Protections corrigées, presque-accidents traités, briefings, constats vérifiés, temps gagné, journal d'audit, rapport PDF |
 | Gestion | **Test du modèle** | Modèle contre base simple sur des chantiers jamais vus : risques manqués, fausses alertes par chantier et par semaine, stabilité, verdict « enlevez le modèle » |
 
